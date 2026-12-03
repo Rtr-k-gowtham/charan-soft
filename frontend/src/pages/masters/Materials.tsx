@@ -197,12 +197,8 @@ export default function Materials() {
         await api.updateMaterial(editingMaterial.id, payload);
         setSuccessMsg(`Material '${form.name}' updated successfully.`);
       } else {
-        // Create new material
-        const autoCode = `MAT-${(materials.length + 1).toString().padStart(4, '0')}`;
-        await api.createMaterial({
-          ...payload,
-          code: autoCode,
-        });
+        // Create new material - let backend assign a guaranteed unique sequential code
+        await api.createMaterial(payload);
         setSuccessMsg(`Material '${form.name}' created successfully.`);
       }
 

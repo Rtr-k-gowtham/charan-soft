@@ -227,10 +227,6 @@ class MaterialController {
         $supplierId = !empty($data['supplier_id']) ? (int)$data['supplier_id'] : null;
         $buyerId = !empty($data['buyer_id']) ? (int)$data['buyer_id'] : null;
 
-        if (empty($code)) {
-            $code = 'MAT-' . str_pad((string)(time() % 100000), 5, '0', STR_PAD_LEFT);
-        }
-
         if (!$categoryId || empty($name)) {
             Response::error("Category and material name are required", 422);
             return;
@@ -239,6 +235,24 @@ class MaterialController {
         try {
             $pdo = Database::getConnection();
             $this->ensureMaterialColumns($pdo);
+
+            $needsAutoCode = empty($code);
+            if (!$needsAutoCode) {
+                $chkCode = $pdo->prepare("SELECT COUNT(*) FROM materials WHERE code = ?");
+                $chkCode->execute([$code]);
+                if ((int)$chkCode->fetchColumn() > 0) {
+                    if (preg_match('/^MAT-\d+$/i', $code)) {
+                        $needsAutoCode = true;
+                    } else {
+                        Response::error("Material code '{$code}' already exists. Please use a unique code.", 422);
+                        return;
+                    }
+                }
+            }
+            if ($needsAutoCode) {
+                $code = $this->generateUniqueMaterialCode($pdo);
+            }
+
             $pdo->beginTransaction();
 
             $mCols = $pdo->query("DESCRIBE materials")->fetchAll(PDO::FETCH_COLUMN);
@@ -291,11 +305,39 @@ class MaterialController {
 
             $pdo->commit();
             AuditLogger::log('Materials', 'CREATE', $materialId, null, $data);
-            Response::success(['id' => $materialId], "Material created successfully", 201);
+            Response::success(['id' => $materialId, 'code' => $code], "Material created successfully", 201);
         } catch (Exception $e) {
             if ($pdo && $pdo->inTransaction()) $pdo->rollBack();
             Response::error($e->getMessage(), 500);
         }
+    }
+
+    private function generateUniqueMaterialCode(PDO $pdo): string {
+        $maxNum = 0;
+        try {
+            $stmt = $pdo->query("SELECT code FROM materials WHERE code LIKE 'MAT-%'");
+            $codes = $stmt ? $stmt->fetchAll(PDO::FETCH_COLUMN) : [];
+            foreach ($codes as $c) {
+                if (preg_match('/^MAT-(\d+)$/i', (string)$c, $m)) {
+                    $num = (int)$m[1];
+                    if ($num > $maxNum) {
+                        $maxNum = $num;
+                    }
+                }
+            }
+        } catch (Exception $e) {}
+
+        $next = max(1, $maxNum + 1);
+        $chk = $pdo->prepare("SELECT COUNT(*) FROM materials WHERE code = ?");
+        for ($i = 0; $i < 1000; $i++) {
+            $candidate = 'MAT-' . str_pad((string)$next, 4, '0', STR_PAD_LEFT);
+            $chk->execute([$candidate]);
+            if ((int)$chk->fetchColumn() === 0) {
+                return $candidate;
+            }
+            $next++;
+        }
+        return 'MAT-' . strtoupper(substr(uniqid(), -6));
     }
 
     public function show(int $id): void {
