@@ -13,11 +13,13 @@ import FormField from '../../components/ui/FormField';
 import Modal from '../../components/ui/Modal';
 import DynamicPOTemplate from '../../components/purchase/DynamicPOTemplate';
 import { printHtmlElement } from '../../lib/printUtils';
+import { downloadMultiElementPdf } from '../../lib/pdfUtils';
 import { 
   Save, 
   RotateCcw, 
   Eye, 
   Printer, 
+  Download,
   Plus, 
   Trash2, 
   MoveUp, 
@@ -130,6 +132,8 @@ export default function POTemplateSettings() {
   const [saving, setSaving] = useState(false);
   const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [confirmRestoreOpen, setConfirmRestoreOpen] = useState(false);
+  const [downloadingAllPdf, setDownloadingAllPdf] = useState(false);
+  const allTemplatesRef = useRef<HTMLDivElement | null>(null);
 
   // Load from API
   const loadData = async () => {
@@ -373,6 +377,34 @@ export default function POTemplateSettings() {
     }
   };
 
+  // Download all PO category templates with sample items in a single PDF
+  const handleDownloadAllTemplatesPdf = async () => {
+    if (!categories || categories.length === 0) {
+      setStatusMessage({ type: 'error', text: 'No PO categories loaded to export.' });
+      return;
+    }
+    setDownloadingAllPdf(true);
+    setStatusMessage(null);
+    try {
+      // Wait for React to render all category templates off-screen
+      await new Promise(resolve => setTimeout(resolve, 400));
+      const container = allTemplatesRef.current;
+      if (!container) {
+        throw new Error('Template export container not ready');
+      }
+      const pageNodes = Array.from(container.querySelectorAll('.po-template-pdf-page')) as HTMLElement[];
+      if (pageNodes.length === 0) {
+        throw new Error('No template pages rendered');
+      }
+      await downloadMultiElementPdf(pageNodes, 'All_PO_Templates_Sample.pdf');
+      setStatusMessage({ type: 'success', text: `Downloaded all ${pageNodes.length} PO templates in one PDF.` });
+    } catch (e: unknown) {
+      setStatusMessage({ type: 'error', text: (e as Error).message || 'Failed to generate All Templates PDF' });
+    } finally {
+      setDownloadingAllPdf(false);
+    }
+  };
+
   // Filtered categories
   const filteredCategories = useMemo(() => {
     if (!searchFilter.trim()) return TAB_CATEGORIES;
@@ -471,6 +503,16 @@ export default function POTemplateSettings() {
               Quick A4 Preview
             </button>
           )}
+
+          <button
+            onClick={handleDownloadAllTemplatesPdf}
+            disabled={downloadingAllPdf || categories.length === 0}
+            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 disabled:opacity-60 transition-colors shadow-xs"
+            title="Download all PO category templates with sample items in one PDF"
+          >
+            <Download className={`w-3.5 h-3.5 ${downloadingAllPdf ? 'animate-bounce' : ''}`} />
+            {downloadingAllPdf ? 'Generating PDF...' : 'All Templates PDF'}
+          </button>
 
           <button
             onClick={handlePrint}
@@ -1796,6 +1838,42 @@ export default function POTemplateSettings() {
               </div>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Off-screen multi-template render container for All Templates PDF export */}
+      {downloadingAllPdf && (
+        <div
+          ref={allTemplatesRef}
+          aria-hidden="true"
+          style={{
+            position: 'fixed',
+            left: '-12000px',
+            top: 0,
+            width: '210mm',
+            backgroundColor: '#ffffff',
+            pointerEvents: 'none',
+            zIndex: -1,
+          }}
+        >
+          {categories.map(cat => (
+            <div
+              key={cat.id}
+              className="po-template-pdf-page bg-white"
+              style={{ width: '210mm', backgroundColor: '#ffffff' }}
+            >
+              <DynamicPOTemplate
+                settings={settings}
+                columns={columns}
+                categories={categories}
+                selectedCategoryId={cat.id}
+                processFields={processFields}
+                terms={terms}
+                signatures={signatures}
+                isPrintPreview={true}
+              />
+            </div>
+          ))}
         </div>
       )}
 
