@@ -432,7 +432,7 @@ export default function DynamicPOTemplate({
         <div className="mt-2.5 pt-1.5 border-t border-slate-200 flex items-center justify-between">
           <div>
             <h2 className="text-sm font-bold tracking-wider uppercase" style={{ color: primaryColor }}>
-              {get('document_title', categoryName || 'FABRIC PRINTING PROCESS ORDER')}
+              {categoryName || get('document_title', 'PURCHASE ORDER')}
             </h2>
             {get('document_subtitle') && (
               <p className="text-[10px] font-bold tracking-widest text-slate-400 uppercase">
