@@ -1685,10 +1685,9 @@ export default function PurchaseOrders() {
 
   const handleOpenEdit = async (po: PurchaseOrder) => {
     const st = (po.status || '').toLowerCase();
-    const isDraft = st === 'draft';
-    const isCancelled = st === 'cancelled';
-    if (!isDraft && !isCancelled) {
-      alert('This Purchase Order is currently Ordered. You must cancel it first to make corrections.');
+    const canEdit = st === 'draft' || st === 'cancelled' || st === 'ordered';
+    if (!canEdit) {
+      alert(`Purchase Orders with status "${po.status}" cannot be edited.`);
       return;
     }
     setEditError('');
@@ -2781,6 +2780,10 @@ export default function PurchaseOrders() {
                   <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800 border border-rose-300">
                     Cancelled (Editable)
                   </span>
+                ) : (editPO.status || '').toLowerCase() === 'ordered' ? (
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
+                    Ordered (Editable)
+                  </span>
                 ) : (
                   <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-300">
                     Draft (Editable)
@@ -3569,7 +3572,7 @@ export default function PurchaseOrders() {
                 Print PDF
               </Button>
 
-              {(viewPO.status || '').toLowerCase() === 'draft' && (
+              {['draft', 'ordered'].includes((viewPO.status || '').toLowerCase()) && (
                 <Button
                   variant="secondary"
                   size="xs"
@@ -4255,7 +4258,7 @@ export default function PurchaseOrders() {
               >
                 Print / Save A4 PDF
               </Button>
-              {(viewPO.status || '').toLowerCase() === 'draft' && (
+              {['draft', 'ordered'].includes((viewPO.status || '').toLowerCase()) && (
                 <Button
                   variant="secondary"
                   icon={<Pencil className="w-3.5 h-3.5" />}
@@ -4889,7 +4892,7 @@ export default function PurchaseOrders() {
                   <span>View Details</span>
                 </button>
 
-                {(r.status || '').toLowerCase() === 'draft' && (
+                {['draft', 'ordered'].includes((r.status || '').toLowerCase()) && (
                   <button
                     type="button"
                     onClick={(e) => {
@@ -4987,11 +4990,11 @@ export default function PurchaseOrders() {
                 >
                   <Eye className="w-3.5 h-3.5" />
                 </button>
-                {isDraft && (
+                {(isDraft || isOrdered) && (
                   <button 
                     onClick={(e) => { e.stopPropagation(); handleOpenEdit(r); }} 
                     className="p-1 text-slate-400 hover:text-amber-600 rounded hover:bg-slate-100"
-                    title="Edit Purchase Order (Draft)"
+                    title={isOrdered ? "Edit Purchase Order (Ordered)" : "Edit Purchase Order (Draft)"}
                   >
                     <Pencil className="w-3.5 h-3.5" />
                   </button>

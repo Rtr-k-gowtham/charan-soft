@@ -1105,8 +1105,8 @@ const server = http.createServer(async (req, res) => {
       const po = db.purchaseOrders.find(p => p.id === poId);
       if (!po) return sendError(res, 'Purchase order not found', 404);
 
-      if ((po.status || '').toLowerCase() !== 'draft') {
-        return sendError(res, 'Only Draft purchase orders can be edited. Ordered purchase orders are locked.', 422);
+      if (!['draft', 'cancelled', 'ordered'].includes((po.status || '').toLowerCase())) {
+        return sendError(res, 'Only Draft, Ordered, or Cancelled purchase orders can be edited.', 422);
       }
 
       const items = body.items || [];

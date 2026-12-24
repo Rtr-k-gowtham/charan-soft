@@ -570,7 +570,8 @@ export default function CategoryPOIssuer({
   const handleEditPO = (group: CategorySupplierGroup) => {
     const targetPO = group.matchingPOs[0] || group.draftPO || group.cancelledPO;
     if (targetPO) {
-      if ((targetPO.status || '').toLowerCase() !== 'draft' && onRequestRecordModification) {
+      const st = (targetPO.status || '').toLowerCase();
+      if (!['draft', 'ordered', 'cancelled'].includes(st) && onRequestRecordModification) {
         onRequestRecordModification(targetPO);
         return;
       }

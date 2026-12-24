@@ -455,9 +455,9 @@ class PurchaseOrderController {
             }
 
             $currentStatus = strtolower(trim((string)($po['status'] ?? '')));
-            if ($currentStatus !== 'draft' && $currentStatus !== 'cancelled') {
+            if (!in_array($currentStatus, ['draft', 'cancelled', 'ordered'], true)) {
                 if ($pdo->inTransaction()) $pdo->rollBack();
-                Response::error("Only Draft or Cancelled purchase orders can be edited. Ordered purchase orders must be cancelled before making corrections.", 422);
+                Response::error("Only Draft, Ordered, or Cancelled purchase orders can be edited.", 422);
                 return;
             }
 
@@ -1634,7 +1634,9 @@ class PurchaseOrderController {
             $poStmt->execute([$poId]);
             $po = $poStmt->fetch();
             if (!$po) throw new Exception('Purchase Order not found.');
-            if (strtolower((string)$po['status']) !== 'draft') throw new Exception('Only Draft PO items can be removed.');
+            if (!in_array(strtolower((string)$po['status']), ['draft', 'cancelled', 'ordered'], true)) {
+                throw new Exception('Only Draft, Ordered, or Cancelled PO items can be removed.');
+            }
             $itemStmt = $pdo->prepare("SELECT * FROM purchase_order_items WHERE id = ? AND purchase_order_id = ? AND deleted_at IS NULL FOR UPDATE");
             $itemStmt->execute([$itemId, $poId]);
             $item = $itemStmt->fetch();
