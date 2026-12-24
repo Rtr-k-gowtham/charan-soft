@@ -4968,7 +4968,7 @@ export default function PurchaseOrders() {
       <div className="hidden sm:block flex-1 overflow-hidden p-4 min-w-0">
         <DataTable
           fixedLayout={true}
-          actionsWidth="72px"
+          actionsWidth="108px"
           data={pos.map(p => ({
             ...p,
             delivery_due_in: getCalendarDaysDiff(p.delivery_due_date) ?? 999999
