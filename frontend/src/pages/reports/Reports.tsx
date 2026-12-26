@@ -3,6 +3,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import PageHeader from '../../components/ui/PageHeader';
 import StatusBadge from '../../components/ui/StatusBadge';
 import Button from '../../components/ui/Button';
+import StatementReportView from '../../components/reports/StatementReportView';
 import { api } from '../../lib/api';
 import {
   BarChart2,
@@ -25,6 +26,7 @@ const fmt = (n: number) => new Intl.NumberFormat('en-IN', { maximumFractionDigit
 const fmtCur = (n: number) => '₹' + new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(n || 0);
 
 const REPORT_TABS = [
+  { key: 'statement', label: 'Statement (Excel / Print)', icon: FileText },
   { key: 'purchase', label: 'Purchase', icon: FileText },
   { key: 'inventory', label: 'Inventory', icon: Package },
   { key: 'production', label: 'Production Workflows', icon: Factory },
@@ -259,6 +261,9 @@ export default function Reports() {
       </div>
 
       <div className="flex-1 overflow-y-auto p-4 max-w-7xl mx-auto w-full space-y-4">
+        {/* STATEMENT REPORT TAB (Excel + Print Format) */}
+        {tab === 'statement' && <StatementReportView />}
+
         {/* PURCHASE TAB */}
         {tab === 'purchase' && (
           <div className="flex flex-col gap-4">
