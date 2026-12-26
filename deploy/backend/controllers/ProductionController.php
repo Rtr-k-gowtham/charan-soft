@@ -520,7 +520,19 @@ class ProductionController {
                 }
             }
 
-            $orderNo = 'ORD-' . rand(1000, 9999);
+            $requestedOrderNo = trim((string)($data['order_number'] ?? ''));
+            if ($requestedOrderNo !== '') {
+                $chkOrd = $pdo->prepare("SELECT COUNT(*) FROM production_orders WHERE order_number = ?");
+                $chkOrd->execute([$requestedOrderNo]);
+                if ((int)$chkOrd->fetchColumn() > 0) {
+                    if ($pdo->inTransaction()) $pdo->rollBack();
+                    Response::error("Order ID '{$requestedOrderNo}' already exists. Please use a unique Order ID.", 422);
+                    return;
+                }
+                $orderNo = $requestedOrderNo;
+            } else {
+                $orderNo = 'ORD-' . rand(1000, 9999);
+            }
             $totalQty = 0;
             foreach ($items as $it) {
                 $totalQty += (int)($it['total_quantity'] ?? $it['qty'] ?? 0);
@@ -567,6 +579,70 @@ class ProductionController {
             Response::success(['id' => $orderId, 'order_number' => $orderNo], "Production order created successfully", 201);
         } catch (Exception $e) {
             if (isset($pdo) && $pdo->inTransaction()) $pdo->rollBack();
+            Response::error($e->getMessage(), 500);
+        }
+    }
+
+    public function update(int $id): void {
+        $data = json_decode(file_get_contents('php://input'), true) ?? [];
+        try {
+            $pdo = Database::getConnection();
+            $stmt = $pdo->prepare("SELECT * FROM production_orders WHERE id = ?");
+            $stmt->execute([$id]);
+            $existing = $stmt->fetch();
+            if (!$existing) {
+                Response::error("Production order not found", 404);
+                return;
+            }
+
+            $updates = [];
+            $params = [':id' => $id];
+
+            if (array_key_exists('order_number', $data)) {
+                $newOrderNo = trim((string)$data['order_number']);
+                if ($newOrderNo === '') {
+                    Response::error("Order ID cannot be empty", 422);
+                    return;
+                }
+                $chk = $pdo->prepare("SELECT COUNT(*) FROM production_orders WHERE order_number = ? AND id != ?");
+                $chk->execute([$newOrderNo, $id]);
+                if ((int)$chk->fetchColumn() > 0) {
+                    Response::error("Order ID '{$newOrderNo}' is already used by another order.", 422);
+                    return;
+                }
+                $updates[] = "order_number = :order_number";
+                $params[':order_number'] = $newOrderNo;
+            }
+
+            if (array_key_exists('title', $data) && trim((string)$data['title']) !== '') {
+                $updates[] = "title = :title";
+                $params[':title'] = trim((string)$data['title']);
+            }
+            if (array_key_exists('priority', $data) && trim((string)$data['priority']) !== '') {
+                $updates[] = "priority = :priority";
+                $params[':priority'] = trim((string)$data['priority']);
+            }
+            if (array_key_exists('target_delivery_date', $data)) {
+                $updates[] = "target_delivery_date = :target_delivery_date";
+                $params[':target_delivery_date'] = $data['target_delivery_date'] ?: null;
+            }
+            if (array_key_exists('notes', $data)) {
+                $updates[] = "notes = :notes";
+                $params[':notes'] = $data['notes'] !== '' ? $data['notes'] : null;
+            }
+
+            if (!empty($updates)) {
+                $sql = "UPDATE production_orders SET " . implode(', ', $updates) . " WHERE id = :id";
+                $pdo->prepare($sql)->execute($params);
+            }
+
+            $refetch = $pdo->prepare("SELECT * FROM production_orders WHERE id = ?");
+            $refetch->execute([$id]);
+            $updated = $refetch->fetch();
+
+            AuditLogger::log('ProductionOrders', 'UPDATE', $id, $existing, $data);
+            Response::success($updated, "Production order updated successfully");
+        } catch (Exception $e) {
             Response::error($e->getMessage(), 500);
         }
     }

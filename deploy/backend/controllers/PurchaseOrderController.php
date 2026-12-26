@@ -229,31 +229,52 @@ class PurchaseOrderController {
             }
             $netTotal = round($subtotal + $totalTax, 2);
 
-            // Determine date prefix in DDMMYY format
-            $dateParts = explode('-', $poDate);
-            if (count($dateParts) === 3) {
-                $yy = substr($dateParts[0], -2);
-                $mm = str_pad($dateParts[1], 2, '0', STR_PAD_LEFT);
-                $dd = str_pad($dateParts[2], 2, '0', STR_PAD_LEFT);
-                $dateFormatted = $dd . $mm . $yy;
-            } else {
-                $dateFormatted = date('dmy', strtotime($poDate) ?: time());
+            // Determine PO prefix: if linked to a Production Order, use PO-{OrderID}-{Seq} (e.g. PO-001-01)
+            $prefix = null;
+            $seqRegex = null;
+            $prodOrderIdForPrefix = !empty($data['production_order_id']) ? (int)$data['production_order_id'] : 0;
+            if ($prodOrderIdForPrefix > 0) {
+                $ordNoStmt = $pdo->prepare("SELECT order_number FROM production_orders WHERE id = ?");
+                $ordNoStmt->execute([$prodOrderIdForPrefix]);
+                $ordNoRaw = trim((string)($ordNoStmt->fetchColumn() ?: ''));
+                if ($ordNoRaw !== '') {
+                    $ordToken = preg_replace('/^ORD-/i', '', $ordNoRaw);
+                    $ordToken = preg_replace('/\s+/', '-', trim((string)$ordToken));
+                    if ($ordToken !== '') {
+                        $prefix = 'PO-' . $ordToken . '-';
+                        $seqRegex = '/^PO-' . preg_quote($ordToken, '/') . '-(\d+)$/';
+                    }
+                }
             }
-            $prefix = 'PO-' . $dateFormatted . '-';
+
+            if ($prefix === null) {
+                // Fallback for standalone POs: date prefix in DDMMYY format
+                $dateParts = explode('-', $poDate);
+                if (count($dateParts) === 3) {
+                    $yy = substr($dateParts[0], -2);
+                    $mm = str_pad($dateParts[1], 2, '0', STR_PAD_LEFT);
+                    $dd = str_pad($dateParts[2], 2, '0', STR_PAD_LEFT);
+                    $dateFormatted = $dd . $mm . $yy;
+                } else {
+                    $dateFormatted = date('dmy', strtotime($poDate) ?: time());
+                }
+                $prefix = 'PO-' . $dateFormatted . '-';
+                $seqRegex = '/^PO-' . preg_quote($dateFormatted, '/') . '-(\d+)$/';
+            }
 
             $poId = null;
             $poNumber = null;
             $maxAttempts = 5;
 
             for ($attempt = 1; $attempt <= $maxAttempts; $attempt++) {
-                // Lock and query highest sequence for this date prefix
+                // Lock and query highest sequence for this prefix
                 $seqStmt = $pdo->prepare("SELECT po_number FROM purchase_orders WHERE po_number LIKE :prefix ORDER BY id DESC FOR UPDATE");
                 $seqStmt->execute([':prefix' => $prefix . '%']);
                 $existingNumbers = $seqStmt->fetchAll(PDO::FETCH_COLUMN);
 
                 $maxSeq = 0;
                 foreach ($existingNumbers as $num) {
-                    if (preg_match('/^PO-' . preg_quote($dateFormatted, '/') . '-(\d+)$/', $num, $matches)) {
+                    if (preg_match($seqRegex, $num, $matches)) {
                         $val = (int)$matches[1];
                         if ($val > $maxSeq) {
                             $maxSeq = $val;

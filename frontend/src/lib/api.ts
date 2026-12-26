@@ -170,6 +170,8 @@ export const api = {
     request<any>('/purchase-orders/record-exclusion', 'POST', data),
   createProductionOrder: (data: unknown) =>
     request<unknown>('/production-orders', 'POST', data),
+  updateProductionOrder: (id: number | string, data: unknown) =>
+    request<any>(`/production-orders/${id}`, 'PUT', data),
   updateProductionOrderStatus: (id: number | string, stageId: number | string, data?: any) =>
     request<any>(`/production-orders/${id}/status`, 'PUT', { stage_id: stageId, ...data }),
   moveStage: (data: unknown) =>

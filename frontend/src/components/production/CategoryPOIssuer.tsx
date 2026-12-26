@@ -210,7 +210,7 @@ export default function CategoryPOIssuer({
         const list = Array.isArray(res) ? res : (res?.data || []);
         const pending = list.filter((it: any) => Number(it.remaining_unordered_quantity) > 0.001);
         setPendingUnorderedCount(pending.length);
-      }).catch(() => {});
+      }).catch(() => { });
     }
   }, [orderId, existingPOs]);
 
@@ -887,103 +887,318 @@ export default function CategoryPOIssuer({
                       <th className="py-2.5 px-2 text-center w-[75px]">Action</th>
                     </tr>
                   </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {categorySupplierGroups.map((group, idx) => {
-                    const { matchedSuppliers, allSuppliers, isExactMatch, matchedCount } = getCategorySuppliers(group.categoryName);
-                    const isSaving = !!issuingPO[group.groupKey];
-                    const selectedSupId = selectedVendors[group.groupKey] || (group.supplierId ? String(group.supplierId) : '');
+                  <tbody className="divide-y divide-slate-100">
+                    {categorySupplierGroups.map((group, idx) => {
+                      const { matchedSuppliers, allSuppliers, isExactMatch, matchedCount } = getCategorySuppliers(group.categoryName);
+                      const isSaving = !!issuingPO[group.groupKey];
+                      const selectedSupId = selectedVendors[group.groupKey] || (group.supplierId ? String(group.supplierId) : '');
 
-                    // Category visual matching with icon
-                    const catObj = categories.find(
-                      c => c.name.trim().toLowerCase() === group.categoryName.trim().toLowerCase()
-                    );
-                    const visual = getCategoryVisual(catObj || { name: group.categoryName });
-                    const CatIcon = visual.Icon;
+                      // Category visual matching with icon
+                      const catObj = categories.find(
+                        c => c.name.trim().toLowerCase() === group.categoryName.trim().toLowerCase()
+                      );
+                      const visual = getCategoryVisual(catObj || { name: group.categoryName });
+                      const CatIcon = visual.Icon;
 
-                    // Material names for clean display
-                    const materialNames = group.materials.map(m => m.name).filter(Boolean);
-                    const materialsText = materialNames.length > 0 ? materialNames.join(', ') : '—';
+                      // Material names for clean display
+                      const materialNames = group.materials.map(m => m.name).filter(Boolean);
+                      const materialsText = materialNames.length > 0 ? materialNames.join(', ') : '—';
 
-                    // Ensure selected supplier is available in dropdown even if not category-matched
-                    const availableSups = [...allSuppliers];
-                    if (selectedSupId) {
-                      const curSup = suppliers.find(s => String(s.id) === String(selectedSupId));
-                      if (curSup && !availableSups.some(s => String(s.id) === String(curSup.id))) {
-                        availableSups.unshift(curSup);
+                      // Ensure selected supplier is available in dropdown even if not category-matched
+                      const availableSups = [...allSuppliers];
+                      if (selectedSupId) {
+                        const curSup = suppliers.find(s => String(s.id) === String(selectedSupId));
+                        if (curSup && !availableSups.some(s => String(s.id) === String(curSup.id))) {
+                          availableSups.unshift(curSup);
+                        }
                       }
+
+                      const vendorOptions: SelectOption[] = availableSups.map(sup => {
+                        const isMatched = matchedSuppliers.some(m => m.id === sup.id);
+                        return {
+                          value: String(sup.id),
+                          label: `${sup.name}${sup.code ? ` (${sup.code})` : ''}`,
+                          sublabel: [
+                            isMatched ? 'Category Matched' : (sup.category_name || null),
+                            sup.phone && sup.phone !== 'N/A' ? sup.phone : null,
+                            sup.contact_person ? sup.contact_person : null,
+                          ].filter(Boolean).join(' • '),
+                        };
+                      });
+
+                      return (
+                        <tr key={group.groupKey} className="hover:bg-slate-50/70 transition">
+                          {/* 1. # */}
+                          <td className="py-2.5 px-2 text-center font-mono text-slate-400 text-[11px] align-middle">
+                            {idx + 1}
+                          </td>
+
+                          {/* 2. PO Number */}
+                          <td className="py-2.5 px-2.5 align-middle">
+                            {group.matchingPOs.length > 0 ? (
+                              <div className="flex flex-col gap-1 items-start">
+                                {group.matchingPOs.map(p => (
+                                  <button
+                                    key={p.id}
+                                    type="button"
+                                    onClick={() => navigate(`/purchase/orders/${p.id}`, { state: { from: location.pathname || `/production/po/${orderId}` } })}
+                                    className="font-mono font-bold text-xs text-brand-700 bg-brand-50 hover:bg-brand-100 hover:text-brand-900 px-2 py-0.5 rounded border border-brand-200 shadow-2xs transition inline-flex items-center gap-1 text-left truncate max-w-full"
+                                    title={`Click to view PO ${p.po_number}`}
+                                  >
+                                    <span>{p.po_number}</span>
+                                  </button>
+                                ))}
+                              </div>
+                            ) : (
+                              <span className="text-slate-400 font-mono text-[11px]">—</span>
+                            )}
+                          </td>
+
+                          {/* 3. Material Category */}
+                          <td className="py-2.5 px-2.5 align-middle">
+                            <span
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold border ${visual.bg} ${visual.border} ${visual.color} shadow-2xs max-w-full truncate`}
+                              title={group.categoryName}
+                            >
+                              <CatIcon className="w-3.5 h-3.5 shrink-0" />
+                              <span className="truncate">{group.categoryName}</span>
+                            </span>
+                          </td>
+
+                          {/* 4. Supplier */}
+                          <td className="py-2.5 px-2.5 align-middle">
+                            {group.hasOrderedPO ? (
+                              <div className="flex items-center gap-1.5 text-xs text-slate-700 bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-200 truncate">
+                                <Building2 className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                <span className="font-medium truncate" title={group.matchingPOs[0]?.supplier_name || group.supplierName}>
+                                  {group.matchingPOs[0]?.supplier_name || group.supplierName}
+                                </span>
+                              </div>
+                            ) : group.supplierId ? (
+                              <div className="flex items-center gap-1.5 text-xs text-slate-800 bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-200 truncate">
+                                <Building2 className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                                <span className="font-semibold truncate" title={`${group.supplierName}${group.supplierCode ? ` (${group.supplierCode})` : ''}`}>
+                                  {group.supplierName}
+                                  {group.supplierCode && <span className="text-slate-400 font-normal ml-1">({group.supplierCode})</span>}
+                                </span>
+                              </div>
+                            ) : (
+                              <div className="w-full">
+                                <SearchableSelect
+                                  value={selectedSupId}
+                                  onChange={val =>
+                                    setSelectedVendors(prev => ({
+                                      ...prev,
+                                      [group.groupKey]: val,
+                                    }))
+                                  }
+                                  options={vendorOptions}
+                                  placeholder="-- Select Supplier --"
+                                  searchPlaceholder="Search vendor..."
+                                  disabled={group.hasOrderedPO}
+                                  clearable={!group.hasOrderedPO}
+                                />
+                                {isExactMatch && !group.hasOrderedPO && (
+                                  <span className="text-[9px] font-medium text-emerald-700 block mt-0.5 truncate">
+                                    ✓ {matchedCount} {matchedCount === 1 ? 'matched supplier' : 'matched suppliers'}
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                          </td>
+
+                          {/* 5. Item Count */}
+                          <td className="py-2.5 px-2 text-center align-middle whitespace-nowrap">
+                            <span className="font-mono text-[10px] font-medium text-slate-600 bg-slate-100 px-2 py-0.5 rounded border border-slate-200 inline-block whitespace-nowrap">
+                              {group.itemCount} {group.itemCount === 1 ? 'item' : 'items'}
+                            </span>
+                          </td>
+
+                          {/* 6. Required Materials / Summary */}
+                          <td className="py-2.5 px-3 align-middle">
+                            <p
+                              className="text-slate-700 text-[11px] font-medium leading-relaxed break-words whitespace-normal"
+                              title={materialsText}
+                            >
+                              {materialsText}
+                            </p>
+                          </td>
+
+                          {/* 7. PO Status (Moved next to Required Materials) */}
+                          <td className="py-2.5 px-2 text-center whitespace-nowrap align-middle w-[110px]">
+                            {isSaving ? (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                <RefreshCw className="w-3 h-3 animate-spin" /> Issuing...
+                              </span>
+                            ) : group.hasOrderedPO ? (
+                              <span
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200"
+                                title="Purchase Order issued & ordered"
+                              >
+                                <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Ordered
+                              </span>
+                            ) : group.hasCancelledPO ? (
+                              <span
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-rose-50 text-rose-800 border border-rose-200"
+                                title="Purchase Order has been cancelled"
+                              >
+                                <Ban className="w-3.5 h-3.5 text-rose-600" /> Cancelled
+                              </span>
+                            ) : group.hasDraftPO ? (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                                Draft
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium bg-slate-100 text-slate-600 border border-slate-200">
+                                Not Created
+                              </span>
+                            )}
+                          </td>
+
+                          {/* 8. Action (3-dot dropdown trigger) */}
+                          <td className="py-2.5 px-2 text-center whitespace-nowrap align-middle">
+                            <button
+                              type="button"
+                              onClick={(e) => handleToggleMenu(e, group)}
+                              className={`p-1.5 rounded-lg border transition shadow-2xs ${activeMenu?.groupKey === group.groupKey
+                                  ? 'bg-slate-100 text-slate-900 border-slate-300 ring-2 ring-brand-500/20'
+                                  : 'bg-white text-slate-500 hover:text-slate-800 hover:bg-slate-50 border-slate-200'
+                                }`}
+                              title="Action Options"
+                            >
+                              <MoreVertical className="w-4 h-4" />
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Mobile Cards for Category Purchase Orders */}
+              <div className="md:hidden space-y-3 p-3">
+                {categorySupplierGroups.map((group, idx) => {
+                  const { matchedSuppliers, allSuppliers, isExactMatch, matchedCount } = getCategorySuppliers(group.categoryName);
+                  const isSaving = !!issuingPO[group.groupKey];
+                  const selectedSupId = selectedVendors[group.groupKey] || (group.supplierId ? String(group.supplierId) : '');
+
+                  const catObj = categories.find(
+                    c => c.name.trim().toLowerCase() === group.categoryName.trim().toLowerCase()
+                  );
+                  const visual = getCategoryVisual(catObj || { name: group.categoryName });
+                  const CatIcon = visual.Icon;
+
+                  const materialNames = group.materials.map(m => m.name).filter(Boolean);
+                  const materialsText = materialNames.length > 0 ? materialNames.join(', ') : '—';
+
+                  const availableSups = [...allSuppliers];
+                  if (selectedSupId) {
+                    const curSup = suppliers.find(s => String(s.id) === String(selectedSupId));
+                    if (curSup && !availableSups.some(s => String(s.id) === String(curSup.id))) {
+                      availableSups.unshift(curSup);
                     }
+                  }
 
-                    const vendorOptions: SelectOption[] = availableSups.map(sup => {
-                      const isMatched = matchedSuppliers.some(m => m.id === sup.id);
-                      return {
-                        value: String(sup.id),
-                        label: `${sup.name}${sup.code ? ` (${sup.code})` : ''}`,
-                        sublabel: [
-                          isMatched ? 'Category Matched' : (sup.category_name || null),
-                          sup.phone && sup.phone !== 'N/A' ? sup.phone : null,
-                          sup.contact_person ? sup.contact_person : null,
-                        ].filter(Boolean).join(' • '),
-                      };
-                    });
+                  const vendorOptions: SelectOption[] = availableSups.map(sup => {
+                    const isMatched = matchedSuppliers.some(m => m.id === sup.id);
+                    return {
+                      value: String(sup.id),
+                      label: `${sup.name}${sup.code ? ` (${sup.code})` : ''}`,
+                      sublabel: [
+                        isMatched ? 'Category Matched' : (sup.category_name || null),
+                        sup.phone && sup.phone !== 'N/A' ? sup.phone : null,
+                        sup.contact_person ? sup.contact_person : null,
+                      ].filter(Boolean).join(' • '),
+                    };
+                  });
 
-                    return (
-                      <tr key={group.groupKey} className="hover:bg-slate-50/70 transition">
-                        {/* 1. # */}
-                        <td className="py-2.5 px-2 text-center font-mono text-slate-400 text-[11px] align-middle">
-                          {idx + 1}
-                        </td>
-
-                        {/* 2. PO Number */}
-                        <td className="py-2.5 px-2.5 align-middle">
-                          {group.matchingPOs.length > 0 ? (
-                            <div className="flex flex-col gap-1 items-start">
-                              {group.matchingPOs.map(p => (
-                                <button
-                                  key={p.id}
-                                  type="button"
-                                  onClick={() => navigate(`/purchase/orders/${p.id}`, { state: { from: location.pathname || `/production/po/${orderId}` } })}
-                                  className="font-mono font-bold text-xs text-brand-700 bg-brand-50 hover:bg-brand-100 hover:text-brand-900 px-2 py-0.5 rounded border border-brand-200 shadow-2xs transition inline-flex items-center gap-1 text-left truncate max-w-full"
-                                  title={`Click to view PO ${p.po_number}`}
-                                >
-                                  <span>{p.po_number}</span>
-                                </button>
-                              ))}
-                            </div>
-                          ) : (
-                            <span className="text-slate-400 font-mono text-[11px]">—</span>
-                          )}
-                        </td>
-
-                        {/* 3. Material Category */}
-                        <td className="py-2.5 px-2.5 align-middle">
+                  return (
+                    <div
+                      key={`mob_${group.groupKey}`}
+                      className="bg-white border border-slate-200/90 rounded-xl p-3.5 shadow-2xs space-y-3"
+                    >
+                      {/* 1. Card Header: Material category badge, Group/item count, PO number */}
+                      <div className="space-y-2 pb-2.5 border-b border-slate-100">
+                        <div className="flex items-start justify-between gap-2">
+                          {/* Material category badge */}
                           <span
-                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold border ${visual.bg} ${visual.border} ${visual.color} shadow-2xs max-w-full truncate`}
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold border ${visual.bg} ${visual.border} ${visual.color} shadow-2xs max-w-[70%]`}
                             title={group.categoryName}
                           >
                             <CatIcon className="w-3.5 h-3.5 shrink-0" />
                             <span className="truncate">{group.categoryName}</span>
                           </span>
-                        </td>
 
-                        {/* 4. Supplier */}
-                        <td className="py-2.5 px-2.5 align-middle">
+                          {/* Group/item count */}
+                          <div className="flex items-center gap-1 shrink-0">
+                            <span className="text-[10px] text-slate-400 font-mono">#{idx + 1}</span>
+                            <span className="font-mono text-[11px] font-semibold text-slate-600 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
+                              {group.itemCount} {group.itemCount === 1 ? 'item' : 'items'}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* PO Number row */}
+                        <div className="flex items-center justify-between gap-2 text-xs pt-0.5">
+                          <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider shrink-0">
+                            PO Number:
+                          </span>
+                          {group.matchingPOs.length > 0 ? (
+                            <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                              {group.matchingPOs.map(p => (
+                                <button
+                                  key={p.id}
+                                  type="button"
+                                  onClick={() => navigate(`/purchase/orders/${p.id}`, { state: { from: location.pathname || `/production/po/${orderId}` } })}
+                                  className="font-mono font-bold text-xs text-brand-700 bg-brand-50 hover:bg-brand-100 px-2 py-0.5 rounded border border-brand-200 shadow-2xs transition inline-flex items-center gap-1"
+                                  title={`Click to view PO ${p.po_number}`}
+                                >
+                                  <span>{p.po_number}</span>
+                                  <ExternalLink className="w-3 h-3 text-brand-500 shrink-0" />
+                                </button>
+                              ))}
+                            </div>
+                          ) : (
+                            <span className="text-slate-400 font-mono text-[11px] italic">Not Created</span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* 2. Card Body: Required Materials, Supplier / Vendor, PO Status */}
+                      <div className="space-y-2.5">
+                        {/* Required materials */}
+                        <div>
+                          <span className="text-[10px] uppercase font-bold text-slate-400 block tracking-wider mb-0.5">
+                            Required Materials
+                          </span>
+                          <p className="text-slate-700 text-xs leading-relaxed break-words font-medium">
+                            {materialsText}
+                          </p>
+                        </div>
+
+                        {/* Supplier / Vendor */}
+                        <div>
+                          <span className="text-[10px] uppercase font-bold text-slate-400 block tracking-wider mb-1">
+                            Supplier / Vendor
+                          </span>
                           {group.hasOrderedPO ? (
-                            <div className="flex items-center gap-1.5 text-xs text-slate-700 bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-200 truncate">
+                            <div className="flex items-center gap-1.5 text-xs text-slate-700 bg-slate-50 px-2.5 py-2 rounded-lg border border-slate-200 min-w-0">
                               <Building2 className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                              <span className="font-medium truncate" title={group.matchingPOs[0]?.supplier_name || group.supplierName}>
+                              <span className="font-medium truncate break-words" title={group.matchingPOs[0]?.supplier_name || group.supplierName}>
                                 {group.matchingPOs[0]?.supplier_name || group.supplierName}
                               </span>
                             </div>
                           ) : group.supplierId ? (
-                            <div className="flex items-center gap-1.5 text-xs text-slate-800 bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-200 truncate">
+                            <div className="flex items-center gap-1.5 text-xs text-slate-800 bg-slate-50 px-2.5 py-2 rounded-lg border border-slate-200 min-w-0">
                               <Building2 className="w-3.5 h-3.5 text-slate-500 shrink-0" />
                               <span className="font-semibold truncate" title={`${group.supplierName}${group.supplierCode ? ` (${group.supplierCode})` : ''}`}>
                                 {group.supplierName}
-                                {group.supplierCode && <span className="text-slate-400 font-normal ml-1">({group.supplierCode})</span>}
+                                {group.supplierCode && <span className="text-slate-400 font-normal ml-1 font-mono">({group.supplierCode})</span>}
                               </span>
                             </div>
                           ) : (
-                            <div className="w-full">
+                            <div className="w-full min-w-0">
                               <SearchableSelect
                                 value={selectedSupId}
                                 onChange={val =>
@@ -999,377 +1214,161 @@ export default function CategoryPOIssuer({
                                 clearable={!group.hasOrderedPO}
                               />
                               {isExactMatch && !group.hasOrderedPO && (
-                                <span className="text-[9px] font-medium text-emerald-700 block mt-0.5 truncate">
+                                <span className="text-[10px] font-medium text-emerald-700 block mt-1">
                                   ✓ {matchedCount} {matchedCount === 1 ? 'matched supplier' : 'matched suppliers'}
                                 </span>
                               )}
                             </div>
                           )}
-                        </td>
-
-                        {/* 5. Item Count */}
-                        <td className="py-2.5 px-2 text-center align-middle whitespace-nowrap">
-                          <span className="font-mono text-[10px] font-medium text-slate-600 bg-slate-100 px-2 py-0.5 rounded border border-slate-200 inline-block whitespace-nowrap">
-                            {group.itemCount} {group.itemCount === 1 ? 'item' : 'items'}
-                          </span>
-                        </td>
-
-                        {/* 6. Required Materials / Summary */}
-                        <td className="py-2.5 px-3 align-middle">
-                          <p
-                            className="text-slate-700 text-[11px] font-medium leading-relaxed break-words whitespace-normal"
-                            title={materialsText}
-                          >
-                            {materialsText}
-                          </p>
-                        </td>
-
-                        {/* 7. PO Status (Moved next to Required Materials) */}
-                        <td className="py-2.5 px-2 text-center whitespace-nowrap align-middle w-[110px]">
-                          {isSaving ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
-                              <RefreshCw className="w-3 h-3 animate-spin" /> Issuing...
-                            </span>
-                          ) : group.hasOrderedPO ? (
-                            <span
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200"
-                              title="Purchase Order issued & ordered"
-                            >
-                              <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Ordered
-                            </span>
-                          ) : group.hasCancelledPO ? (
-                            <span
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-rose-50 text-rose-800 border border-rose-200"
-                              title="Purchase Order has been cancelled"
-                            >
-                              <Ban className="w-3.5 h-3.5 text-rose-600" /> Cancelled
-                            </span>
-                          ) : group.hasDraftPO ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
-                              Draft
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium bg-slate-100 text-slate-600 border border-slate-200">
-                              Not Created
-                            </span>
-                          )}
-                        </td>
-
-                        {/* 8. Action (3-dot dropdown trigger) */}
-                        <td className="py-2.5 px-2 text-center whitespace-nowrap align-middle">
-                          <button
-                            type="button"
-                            onClick={(e) => handleToggleMenu(e, group)}
-                            className={`p-1.5 rounded-lg border transition shadow-2xs ${
-                              activeMenu?.groupKey === group.groupKey
-                                ? 'bg-slate-100 text-slate-900 border-slate-300 ring-2 ring-brand-500/20'
-                                : 'bg-white text-slate-500 hover:text-slate-800 hover:bg-slate-50 border-slate-200'
-                            }`}
-                            title="Action Options"
-                          >
-                            <MoreVertical className="w-4 h-4" />
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Mobile Cards for Category Purchase Orders */}
-            <div className="md:hidden space-y-3 p-3">
-              {categorySupplierGroups.map((group, idx) => {
-                const { matchedSuppliers, allSuppliers, isExactMatch, matchedCount } = getCategorySuppliers(group.categoryName);
-                const isSaving = !!issuingPO[group.groupKey];
-                const selectedSupId = selectedVendors[group.groupKey] || (group.supplierId ? String(group.supplierId) : '');
-
-                const catObj = categories.find(
-                  c => c.name.trim().toLowerCase() === group.categoryName.trim().toLowerCase()
-                );
-                const visual = getCategoryVisual(catObj || { name: group.categoryName });
-                const CatIcon = visual.Icon;
-
-                const materialNames = group.materials.map(m => m.name).filter(Boolean);
-                const materialsText = materialNames.length > 0 ? materialNames.join(', ') : '—';
-
-                const availableSups = [...allSuppliers];
-                if (selectedSupId) {
-                  const curSup = suppliers.find(s => String(s.id) === String(selectedSupId));
-                  if (curSup && !availableSups.some(s => String(s.id) === String(curSup.id))) {
-                    availableSups.unshift(curSup);
-                  }
-                }
-
-                const vendorOptions: SelectOption[] = availableSups.map(sup => {
-                  const isMatched = matchedSuppliers.some(m => m.id === sup.id);
-                  return {
-                    value: String(sup.id),
-                    label: `${sup.name}${sup.code ? ` (${sup.code})` : ''}`,
-                    sublabel: [
-                      isMatched ? 'Category Matched' : (sup.category_name || null),
-                      sup.phone && sup.phone !== 'N/A' ? sup.phone : null,
-                      sup.contact_person ? sup.contact_person : null,
-                    ].filter(Boolean).join(' • '),
-                  };
-                });
-
-                return (
-                  <div
-                    key={`mob_${group.groupKey}`}
-                    className="bg-white border border-slate-200/90 rounded-xl p-3.5 shadow-2xs space-y-3"
-                  >
-                    {/* 1. Card Header: Material category badge, Group/item count, PO number */}
-                    <div className="space-y-2 pb-2.5 border-b border-slate-100">
-                      <div className="flex items-start justify-between gap-2">
-                        {/* Material category badge */}
-                        <span
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold border ${visual.bg} ${visual.border} ${visual.color} shadow-2xs max-w-[70%]`}
-                          title={group.categoryName}
-                        >
-                          <CatIcon className="w-3.5 h-3.5 shrink-0" />
-                          <span className="truncate">{group.categoryName}</span>
-                        </span>
-
-                        {/* Group/item count */}
-                        <div className="flex items-center gap-1 shrink-0">
-                          <span className="text-[10px] text-slate-400 font-mono">#{idx + 1}</span>
-                          <span className="font-mono text-[11px] font-semibold text-slate-600 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
-                            {group.itemCount} {group.itemCount === 1 ? 'item' : 'items'}
-                          </span>
                         </div>
-                      </div>
 
-                      {/* PO Number row */}
-                      <div className="flex items-center justify-between gap-2 text-xs pt-0.5">
-                        <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider shrink-0">
-                          PO Number:
-                        </span>
-                        {group.matchingPOs.length > 0 ? (
-                          <div className="flex items-center gap-1.5 flex-wrap justify-end">
-                            {group.matchingPOs.map(p => (
-                              <button
-                                key={p.id}
-                                type="button"
-                                onClick={() => navigate(`/purchase/orders/${p.id}`, { state: { from: location.pathname || `/production/po/${orderId}` } })}
-                                className="font-mono font-bold text-xs text-brand-700 bg-brand-50 hover:bg-brand-100 px-2 py-0.5 rounded border border-brand-200 shadow-2xs transition inline-flex items-center gap-1"
-                                title={`Click to view PO ${p.po_number}`}
-                              >
-                                <span>{p.po_number}</span>
-                                <ExternalLink className="w-3 h-3 text-brand-500 shrink-0" />
-                              </button>
-                            ))}
-                          </div>
-                        ) : (
-                          <span className="text-slate-400 font-mono text-[11px] italic">Not Created</span>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* 2. Card Body: Required Materials, Supplier / Vendor, PO Status */}
-                    <div className="space-y-2.5">
-                      {/* Required materials */}
-                      <div>
-                        <span className="text-[10px] uppercase font-bold text-slate-400 block tracking-wider mb-0.5">
-                          Required Materials
-                        </span>
-                        <p className="text-slate-700 text-xs leading-relaxed break-words font-medium">
-                          {materialsText}
-                        </p>
-                      </div>
-
-                      {/* Supplier / Vendor */}
-                      <div>
-                        <span className="text-[10px] uppercase font-bold text-slate-400 block tracking-wider mb-1">
-                          Supplier / Vendor
-                        </span>
-                        {group.hasOrderedPO ? (
-                          <div className="flex items-center gap-1.5 text-xs text-slate-700 bg-slate-50 px-2.5 py-2 rounded-lg border border-slate-200 min-w-0">
-                            <Building2 className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                            <span className="font-medium truncate break-words" title={group.matchingPOs[0]?.supplier_name || group.supplierName}>
-                              {group.matchingPOs[0]?.supplier_name || group.supplierName}
-                            </span>
-                          </div>
-                        ) : group.supplierId ? (
-                          <div className="flex items-center gap-1.5 text-xs text-slate-800 bg-slate-50 px-2.5 py-2 rounded-lg border border-slate-200 min-w-0">
-                            <Building2 className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                            <span className="font-semibold truncate" title={`${group.supplierName}${group.supplierCode ? ` (${group.supplierCode})` : ''}`}>
-                              {group.supplierName}
-                              {group.supplierCode && <span className="text-slate-400 font-normal ml-1 font-mono">({group.supplierCode})</span>}
-                            </span>
-                          </div>
-                        ) : (
-                          <div className="w-full min-w-0">
-                            <SearchableSelect
-                              value={selectedSupId}
-                              onChange={val =>
-                                setSelectedVendors(prev => ({
-                                  ...prev,
-                                  [group.groupKey]: val,
-                                }))
-                              }
-                              options={vendorOptions}
-                              placeholder="-- Select Supplier --"
-                              searchPlaceholder="Search vendor..."
-                              disabled={group.hasOrderedPO}
-                              clearable={!group.hasOrderedPO}
-                            />
-                            {isExactMatch && !group.hasOrderedPO && (
-                              <span className="text-[10px] font-medium text-emerald-700 block mt-1">
-                                ✓ {matchedCount} {matchedCount === 1 ? 'matched supplier' : 'matched suppliers'}
+                        {/* PO Status */}
+                        <div className="flex items-center justify-between pt-1">
+                          <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">
+                            PO Status
+                          </span>
+                          <div>
+                            {isSaving ? (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                <RefreshCw className="w-3 h-3 animate-spin" /> Issuing...
+                              </span>
+                            ) : group.hasOrderedPO ? (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> Ordered
+                              </span>
+                            ) : group.hasCancelledPO ? (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded text-[11px] font-bold bg-rose-50 text-rose-800 border border-rose-200">
+                                <Ban className="w-3.5 h-3.5 text-rose-600" /> Cancelled
+                              </span>
+                            ) : group.hasDraftPO ? (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                                Draft
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium bg-slate-100 text-slate-600 border border-slate-200">
+                                Not Created
                               </span>
                             )}
                           </div>
-                        )}
+                        </div>
                       </div>
 
-                      {/* PO Status */}
-                      <div className="flex items-center justify-between pt-1">
-                        <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">
-                          PO Status
-                        </span>
-                        <div>
-                          {isSaving ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
-                              <RefreshCw className="w-3 h-3 animate-spin" /> Issuing...
-                            </span>
-                          ) : group.hasOrderedPO ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> Ordered
-                            </span>
-                          ) : group.hasCancelledPO ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded text-[11px] font-bold bg-rose-50 text-rose-800 border border-rose-200">
-                              <Ban className="w-3.5 h-3.5 text-rose-600" /> Cancelled
-                            </span>
-                          ) : group.hasDraftPO ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
-                              Draft
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium bg-slate-100 text-slate-600 border border-slate-200">
-                              Not Created
-                            </span>
+                      {/* 3. Card Footer: Edit, Issue PO (only when applicable), View PO */}
+                      <div className="pt-2.5 border-t border-slate-100">
+                        <div className="flex flex-wrap items-center gap-2">
+                          {/* Edit button */}
+                          <button
+                            type="button"
+                            onClick={() => handleEditPO(group)}
+                            className="flex-1 min-w-[90px] inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[36px] text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg shadow-2xs transition active:scale-[0.98]"
+                            title="Edit PO"
+                          >
+                            <Pencil className="w-3.5 h-3.5 text-slate-600 shrink-0" />
+                            <span>Edit</span>
+                          </button>
+
+                          {/* Issue PO button - DO NOT show if already ordered */}
+                          {!group.hasOrderedPO && (
+                            <button
+                              type="button"
+                              onClick={() => handleIssuePO(group)}
+                              disabled={isSaving}
+                              className="flex-1 min-w-[90px] inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[36px] text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg shadow-2xs transition active:scale-[0.98] disabled:opacity-50"
+                              title="Issue PO"
+                            >
+                              <Send className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                              <span>Issue PO</span>
+                            </button>
                           )}
+
+                          {/* View PO button */}
+                          <button
+                            type="button"
+                            onClick={() => handleViewPO(group)}
+                            className="flex-1 min-w-[90px] inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[36px] text-xs font-semibold text-brand-700 bg-brand-50 hover:bg-brand-100 border border-brand-200 rounded-lg shadow-2xs transition active:scale-[0.98]"
+                            title="View PO"
+                          >
+                            <Eye className="w-3.5 h-3.5 text-brand-600 shrink-0" />
+                            <span>View PO</span>
+                          </button>
                         </div>
                       </div>
                     </div>
-
-                    {/* 3. Card Footer: Edit, Issue PO (only when applicable), View PO */}
-                    <div className="pt-2.5 border-t border-slate-100">
-                      <div className="flex flex-wrap items-center gap-2">
-                        {/* Edit button */}
-                        <button
-                          type="button"
-                          onClick={() => handleEditPO(group)}
-                          className="flex-1 min-w-[90px] inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[36px] text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg shadow-2xs transition active:scale-[0.98]"
-                          title="Edit PO"
-                        >
-                          <Pencil className="w-3.5 h-3.5 text-slate-600 shrink-0" />
-                          <span>Edit</span>
-                        </button>
-
-                        {/* Issue PO button - DO NOT show if already ordered */}
-                        {!group.hasOrderedPO && (
-                          <button
-                            type="button"
-                            onClick={() => handleIssuePO(group)}
-                            disabled={isSaving}
-                            className="flex-1 min-w-[90px] inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[36px] text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg shadow-2xs transition active:scale-[0.98] disabled:opacity-50"
-                            title="Issue PO"
-                          >
-                            <Send className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                            <span>Issue PO</span>
-                          </button>
-                        )}
-
-                        {/* View PO button */}
-                        <button
-                          type="button"
-                          onClick={() => handleViewPO(group)}
-                          className="flex-1 min-w-[90px] inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[36px] text-xs font-semibold text-brand-700 bg-brand-50 hover:bg-brand-100 border border-brand-200 rounded-lg shadow-2xs transition active:scale-[0.98]"
-                          title="View PO"
-                        >
-                          <Eye className="w-3.5 h-3.5 text-brand-600 shrink-0" />
-                          <span>View PO</span>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
-          </div>
-        )}
-      </div>
-
-      {/* TABLE 2: Unordered Materials Tracking table comes in down as next table */}
-      <div className="space-y-3 pt-4 border-t border-slate-200">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Package className="w-4 h-4 text-amber-600" />
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800">
-              Unordered Materials Tracking
-            </h3>
-            {pendingUnorderedCount > 0 ? (
-              <span className="font-mono text-[10px] bg-amber-500 text-white font-bold px-2 py-0.5 rounded-full animate-pulse">
-                {pendingUnorderedCount} pending
-              </span>
-            ) : (
-              <span className="font-mono text-[10px] bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded-full">
-                0 pending
-              </span>
-            )}
-          </div>
+          )}
         </div>
 
-        <UnorderedBOMItemsSection
-          productionOrderId={orderId}
-          productionOrderNumber={orderNumber}
-          hideMetrics={true}
-          hideToolbar={true}
-          onOrderMaterial={(item) => {
-            navigate('/purchase/orders?create=true', {
-              state: {
-                production_order_id: orderId,
-                production_order_number: orderNumber,
-                supplier_id: item.supplier_id,
-                category_id: item.category_id,
-                category_name: item.category_name,
-                allow_duplicate: true,
-                is_additional_po: true,
-                target_delivery_date: targetDeliveryDate,
-                from: location.pathname,
-                materials: [{
-                  material_id: item.material_id,
-                  material_code: item.material_code,
-                  item_description: item.material_name,
-                  category: item.category_name,
-                  uom: item.uom,
-                  quantity: item.remaining_unordered_quantity,
-                  rate: item.unit_cost || 0,
-                  size: item.size,
-                  model: item.model,
-                  length: item.length,
-                  thickness: item.thickness,
-                  tax_percent: 5,
-                }]
-              }
-            });
-          }}
-          onRefreshParent={() => {
-            api.getPurchaseOrders().then((all: any) => {
-              const list = Array.isArray(all) ? all : (all?.data || []);
-              const rel = list.filter((p: any) => {
-                if (p.production_order_id && String(p.production_order_id) === String(orderId)) return true;
-                if (p.production_order_number && p.production_order_number === orderNumber) return true;
-                return false;
+        {/* TABLE 2: Unordered Materials Tracking table comes in down as next table */}
+        <div className="space-y-3 pt-4 border-t border-slate-200">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Package className="w-4 h-4 text-amber-600" />
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800">
+                Unordered Materials Tracking
+              </h3>
+              {pendingUnorderedCount > 0 ? (
+                <span className="font-mono text-[10px] bg-amber-500 text-white font-bold px-2 py-0.5 rounded-full animate-pulse">
+                  {pendingUnorderedCount} pending
+                </span>
+              ) : (
+                <span className="font-mono text-[10px] bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded-full">
+                  0 pending
+                </span>
+              )}
+            </div>
+          </div>
+
+          <UnorderedBOMItemsSection
+            productionOrderId={orderId}
+            productionOrderNumber={orderNumber}
+            hideMetrics={true}
+            hideToolbar={true}
+            onOrderMaterial={(item) => {
+              navigate('/purchase/orders?create=true', {
+                state: {
+                  production_order_id: orderId,
+                  production_order_number: orderNumber,
+                  supplier_id: item.supplier_id,
+                  category_id: item.category_id,
+                  category_name: item.category_name,
+                  allow_duplicate: true,
+                  is_additional_po: true,
+                  target_delivery_date: targetDeliveryDate,
+                  from: location.pathname,
+                  materials: [{
+                    material_id: item.material_id,
+                    material_code: item.material_code,
+                    item_description: item.material_name,
+                    category: item.category_name,
+                    uom: item.uom,
+                    quantity: item.remaining_unordered_quantity,
+                    rate: item.unit_cost || 0,
+                    size: item.size,
+                    model: item.model,
+                    length: item.length,
+                    thickness: item.thickness,
+                    tax_percent: 5,
+                  }]
+                }
               });
-              setExistingPOs(rel);
-            });
-          }}
-        />
+            }}
+            onRefreshParent={() => {
+              api.getPurchaseOrders().then((all: any) => {
+                const list = Array.isArray(all) ? all : (all?.data || []);
+                const rel = list.filter((p: any) => {
+                  if (p.production_order_id && String(p.production_order_id) === String(orderId)) return true;
+                  if (p.production_order_number && p.production_order_number === orderNumber) return true;
+                  return false;
+                });
+                setExistingPOs(rel);
+              });
+            }}
+          />
+        </div>
       </div>
-    </div>
 
       {/* 3-Dot Floating Action Menu (Portaled directly to body so table row never expands) */}
       {activeMenu &&
@@ -1408,11 +1407,10 @@ export default function CategoryPOIssuer({
                   handleIssuePO(grp);
                 }}
                 disabled={activeMenu.group.hasOrderedPO || !!issuingPO[activeMenu.group.groupKey]}
-                className={`w-full flex items-center gap-2 px-3 py-2 text-xs font-medium transition text-left ${
-                  activeMenu.group.hasOrderedPO
+                className={`w-full flex items-center gap-2 px-3 py-2 text-xs font-medium transition text-left ${activeMenu.group.hasOrderedPO
                     ? 'text-slate-400 bg-slate-50/50 cursor-not-allowed'
                     : 'text-slate-700 hover:bg-slate-50 hover:text-emerald-700'
-                }`}
+                  }`}
               >
                 <Send className="w-3.5 h-3.5 text-emerald-600" />
                 <span>{activeMenu.group.hasOrderedPO ? 'PO Issued' : 'Issue PO'}</span>

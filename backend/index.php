@@ -112,6 +112,7 @@ try {
         $r0 === 'production-orders' && $id && ($r2 === 'material-requirements' || $r2 === 'bom') && $method === 'GET' => (new ProductionController)->materialRequirements($id),
         $r0 === 'production-orders' && $id && ($r2 === 'material-requirements' || $r2 === 'bom') && $method === 'POST' => (new ProductionController)->saveMaterialRequirements($id),
         $r0 === 'production-orders' && $method === 'GET' && $id => (new ProductionController)->show($id),
+        $r0 === 'production-orders' && ($method === 'PUT' || $method === 'PATCH') && $id && empty($r2) => (new ProductionController)->update($id),
         $r0 === 'production-orders' && $method === 'POST' && empty($r1) => (new ProductionController)->store(),
         $r0 === 'production-orders' && ($action === 'stage' || $r1 === 'stage' || $r2 === 'stage') && $method === 'POST' => (new ProductionController)->moveStage(),
         // Tasks & Notifications

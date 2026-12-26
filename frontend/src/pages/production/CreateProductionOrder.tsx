@@ -87,6 +87,7 @@ export default function CreateProductionOrder() {
 
   // Form state
   const [form, setForm] = useState({
+    order_number: '',
     title: '',
     customer_id: '',
     category_id: '',
@@ -971,6 +972,7 @@ export default function CreateProductionOrder() {
       );
 
       const payload = {
+        order_number: form.order_number.trim() || undefined,
         title: form.title.trim(),
         customer_id: form.customer_id ? parseInt(form.customer_id, 10) : null,
         category_id: form.category_id ? parseInt(form.category_id, 10) : 7,
@@ -1061,7 +1063,16 @@ export default function CreateProductionOrder() {
 
           <div className="p-4 sm:p-5 space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
-              <div className="lg:col-span-4">
+              <div className="lg:col-span-1">
+                <FormField
+                  label="Order ID"
+                  value={form.order_number}
+                  onChange={(e) => setForm((f) => ({ ...f, order_number: e.target.value }))}
+                  placeholder="e.g. 001 (auto if blank)"
+                  hint={form.order_number.trim() ? `POs will be PO-${form.order_number.trim().replace(/^ORD-/i, '').replace(/\s+/g, '-')}-01` : 'Optional custom ID (e.g. 001)'}
+                />
+              </div>
+              <div className="lg:col-span-3">
                 <FormField
                   label="Order Title"
                   required

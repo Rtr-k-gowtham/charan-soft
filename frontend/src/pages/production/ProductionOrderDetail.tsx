@@ -75,6 +75,33 @@ export default function ProductionOrderDetail() {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [modModalOpen, setModModalOpen] = useState(false);
 
+  // Edit Order ID state
+  const [editOrdIdOpen, setEditOrdIdOpen] = useState(false);
+  const [editOrdIdVal, setEditOrdIdVal] = useState('');
+  const [editOrdIdError, setEditOrdIdError] = useState('');
+  const [savingOrdId, setSavingOrdId] = useState(false);
+
+  const handleSaveOrderId = async () => {
+    if (!order) return;
+    const trimmed = editOrdIdVal.trim();
+    if (!trimmed) {
+      setEditOrdIdError('Order ID cannot be empty.');
+      return;
+    }
+    setSavingOrdId(true);
+    setEditOrdIdError('');
+    try {
+      await api.updateProductionOrder(order.id, { order_number: trimmed });
+      setEditOrdIdOpen(false);
+      setToastMessage(`Order ID updated to ${trimmed}`);
+      await loadData();
+    } catch (err: unknown) {
+      setEditOrdIdError((err as Error).message || 'Failed to update Order ID');
+    } finally {
+      setSavingOrdId(false);
+    }
+  };
+
   // Material Requirements (BOM) State
   const [bomReport, setBomReport] = useState<ProductionOrderBOMReport | null>(null);
   const [loadingBOM, setLoadingBOM] = useState(false);
@@ -616,10 +643,24 @@ export default function ProductionOrderDetail() {
 
           {/* Right Group: Order Number, Title, Category, Priority, Status */}
           <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap min-w-0">
-            {/* Reduced size Order Number badge */}
-            <span className="font-mono text-brand-700 font-bold text-xs bg-brand-50 px-2 py-0.5 rounded-md border border-brand-200 shadow-2xs">
-              {order.order_number}
-            </span>
+            {/* Reduced size Order Number badge + inline Edit button */}
+            <div className="inline-flex items-center gap-1">
+              <span className="font-mono text-brand-700 font-bold text-xs bg-brand-50 px-2 py-0.5 rounded-md border border-brand-200 shadow-2xs">
+                {order.order_number}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditOrdIdVal(order.order_number || '');
+                  setEditOrdIdError('');
+                  setEditOrdIdOpen(true);
+                }}
+                className="p-1 text-slate-400 hover:text-brand-600 rounded hover:bg-slate-100 transition-colors"
+                title="Edit Order ID"
+              >
+                <Pencil className="w-3.5 h-3.5" />
+              </button>
+            </div>
             <span className="text-slate-300 font-normal hidden sm:inline">|</span>
             <h2 className="text-xs sm:text-sm font-bold text-slate-800 break-words">{order.title}</h2>
             {order.category_name && (
@@ -1665,6 +1706,37 @@ export default function ProductionOrderDetail() {
             value={qcForm.remarks}
             onChange={(e) => setQcForm((f) => ({ ...f, remarks: e.target.value }))}
             placeholder="Inspection observations..."
+          />
+        </div>
+      </Modal>
+
+      {/* Edit Order ID Modal */}
+      <Modal
+        open={editOrdIdOpen}
+        onClose={() => setEditOrdIdOpen(false)}
+        title="Edit Order ID"
+        subtitle={order.title}
+        size="md"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setEditOrdIdOpen(false)}>Cancel</Button>
+            <Button loading={savingOrdId} onClick={handleSaveOrderId}>Save Order ID</Button>
+          </>
+        }
+      >
+        <div className="space-y-3">
+          {editOrdIdError && (
+            <div className="p-2.5 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-700 font-medium">
+              {editOrdIdError}
+            </div>
+          )}
+          <FormField
+            label="Order ID / Number"
+            required
+            value={editOrdIdVal}
+            onChange={(e) => setEditOrdIdVal(e.target.value)}
+            placeholder="e.g. 001"
+            hint={editOrdIdVal.trim() ? `New POs for this order will use format: PO-${editOrdIdVal.trim().replace(/^ORD-/i, '').replace(/\s+/g, '-')}-01` : 'Enter an Order ID (e.g. 001)'}
           />
         </div>
       </Modal>

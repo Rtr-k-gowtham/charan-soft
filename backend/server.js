@@ -1015,27 +1015,44 @@ const server = http.createServer(async (req, res) => {
       const supplier = db.suppliers.find(s => s.id === Number(body.supplier_id)) || db.suppliers[0];
       const poDate = body.po_date || new Date().toISOString().split('T')[0];
 
-      // Format date as DDMMYY
-      let dateFormatted = '';
-      const dateParts = poDate.split('-');
-      if (dateParts.length === 3) {
-        const yy = dateParts[0].slice(-2);
-        const mm = dateParts[1].padStart(2, '0');
-        const dd = dateParts[2].slice(0, 2).padStart(2, '0');
-        dateFormatted = `${dd}${mm}${yy}`;
-      } else {
-        const d = new Date(poDate);
-        const dd = String(d.getDate()).padStart(2, '0');
-        const mm = String(d.getMonth() + 1).padStart(2, '0');
-        const yy = String(d.getFullYear()).slice(-2);
-        dateFormatted = `${dd}${mm}${yy}`;
+      // Determine PO prefix: if linked to a Production Order, use PO-{OrderID}-{Seq} (e.g. PO-001-01)
+      let prefix = '';
+      let seqRegex = null;
+      if (body.production_order_id) {
+        const linkedOrd = (db.productionOrders || []).find(o => o.id === Number(body.production_order_id));
+        if (linkedOrd && linkedOrd.order_number) {
+          const ordToken = String(linkedOrd.order_number).trim().replace(/^ORD-/i, '').replace(/\s+/g, '-');
+          if (ordToken) {
+            prefix = `PO-${ordToken}-`;
+            seqRegex = new RegExp(`^PO-${ordToken.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-(\\d+)$`);
+          }
+        }
       }
-      const prefix = `PO-${dateFormatted}-`;
+
+      if (!prefix) {
+        // Format date as DDMMYY
+        let dateFormatted = '';
+        const dateParts = poDate.split('-');
+        if (dateParts.length === 3) {
+          const yy = dateParts[0].slice(-2);
+          const mm = dateParts[1].padStart(2, '0');
+          const dd = dateParts[2].slice(0, 2).padStart(2, '0');
+          dateFormatted = `${dd}${mm}${yy}`;
+        } else {
+          const d = new Date(poDate);
+          const dd = String(d.getDate()).padStart(2, '0');
+          const mm = String(d.getMonth() + 1).padStart(2, '0');
+          const yy = String(d.getFullYear()).slice(-2);
+          dateFormatted = `${dd}${mm}${yy}`;
+        }
+        prefix = `PO-${dateFormatted}-`;
+        seqRegex = new RegExp(`^PO-${dateFormatted}-(\\d+)$`);
+      }
 
       let maxSeq = 0;
       (db.purchaseOrders || []).forEach(p => {
         if (p.po_number && p.po_number.startsWith(prefix)) {
-          const match = p.po_number.match(new RegExp(`^PO-${dateFormatted}-(\\d+)$`));
+          const match = p.po_number.match(seqRegex);
           if (match) {
             const val = parseInt(match[1], 10);
             if (val > maxSeq) maxSeq = val;
@@ -1773,6 +1790,21 @@ const server = http.createServer(async (req, res) => {
         customer_avatar_seed: cust?.avatar_seed || cust?.code || `buyer-${ord.customer_id || 1}`,
       });
     }
+    if (prodOrdMatch && (method === 'PUT' || method === 'PATCH')) {
+      const ordId = Number(prodOrdMatch[1]);
+      const ord = (db.productionOrders || []).find(o => o.id === ordId);
+      if (!ord) return sendError(res, 'Production order not found', 404);
+      if (body.order_number !== undefined) {
+        const newNo = String(body.order_number).trim();
+        if (!newNo) return sendError(res, 'Order ID cannot be empty', 422);
+        const dup = (db.productionOrders || []).find(o => o.id !== ordId && o.order_number === newNo);
+        if (dup) return sendError(res, `Order ID '${newNo}' is already used by another order.`, 422);
+        ord.order_number = newNo;
+      }
+      if (body.title) ord.title = String(body.title).trim();
+      saveDB();
+      return sendSuccess(res, ord, 'Production order updated successfully');
+    }
     if (pathname === '/production-orders' && method === 'POST') {
       const customerId = Number(body.customer_id);
       if (!customerId) {
@@ -1817,9 +1849,13 @@ const server = http.createServer(async (req, res) => {
 
       const totalQty = items.reduce((s, i) => s + i.total_quantity, 0);
       const matchedCust = customerId ? (db.customers || []).find(c => c.id === customerId) : null;
+      const requestedNo = body.order_number ? String(body.order_number).trim() : '';
+      if (requestedNo && (db.productionOrders || []).some(o => o.order_number === requestedNo)) {
+        return sendError(res, `Order ID '${requestedNo}' already exists.`, 422);
+      }
       const newOrder = {
         id: db.productionOrders.length + 1,
-        order_number: `ORD-${1000 + db.productionOrders.length + 1}`,
+        order_number: requestedNo || `ORD-${1000 + db.productionOrders.length + 1}`,
         title: body.title || 'Export Garment Batch',
         customer_id: matchedCust?.id || null,
         customer_code: matchedCust?.code || null,
