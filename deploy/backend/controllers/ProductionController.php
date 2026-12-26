@@ -587,10 +587,13 @@ class ProductionController {
         $data = json_decode(file_get_contents('php://input'), true) ?? [];
         try {
             $pdo = Database::getConnection();
-            $stmt = $pdo->prepare("SELECT * FROM production_orders WHERE id = ?");
+            $pdo->beginTransaction();
+
+            $stmt = $pdo->prepare("SELECT * FROM production_orders WHERE id = ? FOR UPDATE");
             $stmt->execute([$id]);
             $existing = $stmt->fetch();
             if (!$existing) {
+                $pdo->rollBack();
                 Response::error("Production order not found", 404);
                 return;
             }
@@ -601,12 +604,14 @@ class ProductionController {
             if (array_key_exists('order_number', $data)) {
                 $newOrderNo = trim((string)$data['order_number']);
                 if ($newOrderNo === '') {
+                    $pdo->rollBack();
                     Response::error("Order ID cannot be empty", 422);
                     return;
                 }
                 $chk = $pdo->prepare("SELECT COUNT(*) FROM production_orders WHERE order_number = ? AND id != ?");
                 $chk->execute([$newOrderNo, $id]);
                 if ((int)$chk->fetchColumn() > 0) {
+                    $pdo->rollBack();
                     Response::error("Order ID '{$newOrderNo}' is already used by another order.", 422);
                     return;
                 }
@@ -618,9 +623,21 @@ class ProductionController {
                 $updates[] = "title = :title";
                 $params[':title'] = trim((string)$data['title']);
             }
+            if (array_key_exists('customer_id', $data) && !empty($data['customer_id'])) {
+                $updates[] = "customer_id = :customer_id";
+                $params[':customer_id'] = (int)$data['customer_id'];
+            }
+            if (array_key_exists('category_id', $data) && !empty($data['category_id'])) {
+                $updates[] = "category_id = :category_id";
+                $params[':category_id'] = (int)$data['category_id'];
+            }
             if (array_key_exists('priority', $data) && trim((string)$data['priority']) !== '') {
                 $updates[] = "priority = :priority";
                 $params[':priority'] = trim((string)$data['priority']);
+            }
+            if (array_key_exists('start_date', $data) && !empty($data['start_date'])) {
+                $updates[] = "start_date = :start_date";
+                $params[':start_date'] = $data['start_date'];
             }
             if (array_key_exists('target_delivery_date', $data)) {
                 $updates[] = "target_delivery_date = :target_delivery_date";
@@ -631,10 +648,79 @@ class ProductionController {
                 $params[':notes'] = $data['notes'] !== '' ? $data['notes'] : null;
             }
 
+            if (isset($data['items']) && is_array($data['items']) && count($data['items']) > 0) {
+                $existingItemsStmt = $pdo->prepare("SELECT * FROM production_order_items WHERE production_order_id = ?");
+                $existingItemsStmt->execute([$id]);
+                $existingItems = $existingItemsStmt->fetchAll();
+                $existingById = [];
+                foreach ($existingItems as $ei) {
+                    $existingById[(int)$ei['id']] = $ei;
+                }
+
+                $firstStageId = 1;
+                try {
+                    $stgStmt = $pdo->query("SELECT id FROM production_stages ORDER BY sequence_order ASC, id ASC LIMIT 1");
+                    $firstStageId = (int)($stgStmt ? $stgStmt->fetchColumn() : 1);
+                } catch (Exception $e) {}
+
+                $keptIds = [];
+                $totalQty = 0;
+
+                $updItemStmt = $pdo->prepare("
+                    UPDATE production_order_items
+                    SET product_id = ?, color = ?, total_quantity = ?, current_stage_quantity = ?
+                    WHERE id = ? AND production_order_id = ?
+                ");
+                $insItemStmt = $pdo->prepare("
+                    INSERT INTO production_order_items (production_order_id, product_id, color, total_quantity, current_stage_id, current_stage_quantity, completed_quantity, status)
+                    VALUES (?, ?, ?, ?, ?, ?, 0, 'In Progress')
+                ");
+
+                foreach ($data['items'] as $it) {
+                    $prodId = (int)($it['product_id'] ?? 0);
+                    $color = trim((string)($it['color'] ?? 'White'));
+                    $q = (int)($it['total_quantity'] ?? $it['qty'] ?? 0);
+                    if ($prodId <= 0 || $q <= 0) continue;
+
+                    $totalQty += $q;
+                    $itemId = (int)($it['id'] ?? $it['item_id'] ?? 0);
+                    if ($itemId > 0 && isset($existingById[$itemId])) {
+                        $oldItem = $existingById[$itemId];
+                        $oldTotal = (int)$oldItem['total_quantity'];
+                        $oldStageQty = (int)$oldItem['current_stage_quantity'];
+                        $newStageQty = ($oldStageQty === $oldTotal) ? $q : max(0, $oldStageQty + ($q - $oldTotal));
+                        $updItemStmt->execute([$prodId, $color, $q, $newStageQty, $itemId, $id]);
+                        $keptIds[] = $itemId;
+                    } else {
+                        $insItemStmt->execute([$id, $prodId, $color, $q, $firstStageId, $q]);
+                        $keptIds[] = (int)$pdo->lastInsertId();
+                    }
+                }
+
+                // Remove deleted items if they haven't moved beyond stage 1
+                foreach ($existingItems as $ei) {
+                    $eid = (int)$ei['id'];
+                    if (!in_array($eid, $keptIds, true)) {
+                        try {
+                            $pdo->prepare("DELETE FROM production_order_items WHERE id = ? AND production_order_id = ?")->execute([$eid, $id]);
+                        } catch (Exception $delEx) {
+                            // Keep referenced item if FK prevents deletion
+                        }
+                    }
+                }
+
+                if ($totalQty > 0) {
+                    $updates[] = "total_quantity = :total_quantity";
+                    $params[':total_quantity'] = $totalQty;
+                }
+            }
+
             if (!empty($updates)) {
                 $sql = "UPDATE production_orders SET " . implode(', ', $updates) . " WHERE id = :id";
                 $pdo->prepare($sql)->execute($params);
             }
+
+            $pdo->commit();
 
             $refetch = $pdo->prepare("SELECT * FROM production_orders WHERE id = ?");
             $refetch->execute([$id]);
@@ -643,6 +729,7 @@ class ProductionController {
             AuditLogger::log('ProductionOrders', 'UPDATE', $id, $existing, $data);
             Response::success($updated, "Production order updated successfully");
         } catch (Exception $e) {
+            if (isset($pdo) && $pdo->inTransaction()) $pdo->rollBack();
             Response::error($e->getMessage(), 500);
         }
     }

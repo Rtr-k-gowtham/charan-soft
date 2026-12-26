@@ -439,7 +439,7 @@ export default function ProductionOrderDetail() {
   const groupedProducts = useMemo(() => {
     if (!order?.items) return {};
     const groups: Record<string, ProductionOrderItem[]> = {};
-    
+
     // Deduplicate split stage items by product_id and color so each distinct product line is rendered once
     const consolidatedMap = new Map<string, ProductionOrderItem>();
 
@@ -552,6 +552,14 @@ export default function ProductionOrderDetail() {
         ]}
         actions={
           <div className="flex items-center gap-2 flex-wrap">
+            <Button
+              variant="secondary"
+              size="xs"
+              icon={<Pencil className="w-3.5 h-3.5 text-amber-600" />}
+              onClick={() => navigate(`/production/orders/${order.id}/edit`, { state: { from: `/production/orders/${order.id}` } })}
+            >
+              Edit Order
+            </Button>
             <Button
               variant="secondary"
               icon={<ArrowLeft className="w-3.5 h-3.5" />}

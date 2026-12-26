@@ -1,6 +1,6 @@
 // src/pages/production/CreateProductionOrder.tsx
 import React, { useEffect, useState, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { api } from '../../lib/api';
 import { Customer, Category, BuyerColor } from '../../types';
 import { parseBuyerColors, getBuyerColorsWithLocal } from '../../components/buyers/BuyerColorsModal';
@@ -53,6 +53,7 @@ let cachedPantoneColors: ColorRecord[] | null = null;
 
 export interface ColorVariant {
   id: string;
+  db_item_id?: number;
   color: string;
   quantity: number;
 }
@@ -76,6 +77,9 @@ interface BuyerProductItem {
 
 export default function CreateProductionOrder() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const { id: editOrderId } = useParams<{ id: string }>();
+  const isEditMode = Boolean(editOrderId);
 
   // Master data
   const [buyerProducts, setBuyerProducts] = useState<BuyerProductItem[]>([]);
@@ -328,6 +332,58 @@ export default function CreateProductionOrder() {
       }));
       setCustomers(enrichedCusts);
       setCategories((cats as Category[]) || []);
+
+      if (isEditMode && editOrderId) {
+        try {
+          const ordRes: any = await api.getProductionOrder(editOrderId);
+          const ord = ordRes?.data || ordRes;
+          if (ord && ord.id) {
+            const custIdStr = ord.customer_id ? String(ord.customer_id) : '';
+            setForm({
+              order_number: ord.order_number || '',
+              title: ord.title || '',
+              customer_id: custIdStr,
+              category_id: ord.category_id ? String(ord.category_id) : '',
+              priority: ord.priority || 'Medium',
+              start_date: ord.start_date ? String(ord.start_date).slice(0, 10) : new Date().toISOString().split('T')[0],
+              target_delivery_date: ord.target_delivery_date ? String(ord.target_delivery_date).slice(0, 10) : '',
+              notes: ord.notes || '',
+            });
+            if (custIdStr) {
+              try {
+                const bpRes: any = await api.getBuyerProducts(Number(custIdStr));
+                const bpList = Array.isArray(bpRes) ? bpRes : (bpRes?.data || []);
+                setBuyerProducts(bpList);
+              } catch {}
+            }
+            if (Array.isArray(ord.items) && ord.items.length > 0) {
+              const grouped = new Map<string, ProductGroup>();
+              ord.items.forEach((it: any, idx: number) => {
+                const pIdStr = String(it.product_id || '');
+                if (!pIdStr) return;
+                if (!grouped.has(pIdStr)) {
+                  grouped.set(pIdStr, {
+                    id: `grp_edit_${pIdStr}_${idx}`,
+                    product_id: pIdStr,
+                    variants: [],
+                  });
+                }
+                grouped.get(pIdStr)!.variants.push({
+                  id: `var_edit_${it.id || idx}`,
+                  db_item_id: it.id ? Number(it.id) : undefined,
+                  color: it.color || '',
+                  quantity: Number(it.total_quantity || 0),
+                });
+              });
+              const grpArr = Array.from(grouped.values());
+              if (grpArr.length > 0) setProductGroups(grpArr);
+            }
+          }
+        } catch (err) {
+          console.error('Failed to load order for editing:', err);
+          setError('Failed to load existing production order details.');
+        }
+      }
 
       const pantoneRaw = (pantoneRes as any)?.items || [];
       const mappedPantones: ColorRecord[] = pantoneRaw.map((p: any) => ({
@@ -965,6 +1021,7 @@ export default function CreateProductionOrder() {
       // Flatten product groups and their color variants into items array for the existing API
       const flatItems = productGroups.flatMap((group) =>
         group.variants.map((v) => ({
+          id: v.db_item_id,
           product_id: parseInt(group.product_id, 10),
           color: v.color.trim(),
           total_quantity: Number(v.quantity),
@@ -983,9 +1040,13 @@ export default function CreateProductionOrder() {
         items: flatItems,
       };
 
-      await api.createProductionOrder(payload);
-      // Navigate back to orders list
-      navigate('/production/orders');
+      const backTarget = (location.state as any)?.from || (isEditMode && editOrderId ? `/production/orders/${editOrderId}` : '/production/orders');
+      if (isEditMode && editOrderId) {
+        await api.updateProductionOrder(editOrderId, payload);
+      } else {
+        await api.createProductionOrder(payload);
+      }
+      navigate(backTarget);
     } catch (e: unknown) {
       setError((e as Error).message || 'Failed to create production order');
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -998,12 +1059,12 @@ export default function CreateProductionOrder() {
     <div className="flex flex-col h-full bg-slate-50 overflow-y-auto">
       {/* Page Header */}
       <PageHeader
-        title="Create Production Order"
-        subtitle="Configure manufacturing order parameters and product line specifications with multiple Pantone color variants"
+        title={isEditMode ? `Edit Production Order: ${form.order_number || ''}` : 'Create Production Order'}
+        subtitle={isEditMode ? 'Update order ID, details, buyer, dates, and product color quantities' : 'Configure manufacturing order parameters and product line specifications with multiple Pantone color variants'}
         breadcrumb={[
           { label: 'Production' },
           { label: 'Orders', href: '/production/orders' },
-          { label: 'Create Order' },
+          { label: isEditMode ? `Edit ${form.order_number || 'Order'}` : 'Create Order' },
         ]}
         actions={
           <div className="flex items-center gap-1.5 sm:gap-2">
@@ -1032,8 +1093,8 @@ export default function CreateProductionOrder() {
               onClick={handleCreate}
               className="bg-brand-600 hover:bg-brand-700 text-white font-semibold shadow-xs"
             >
-              <span className="hidden sm:inline">Create Order</span>
-              <span className="sm:hidden font-bold">Create</span>
+              <span className="hidden sm:inline">{isEditMode ? 'Save Changes' : 'Create Order'}</span>
+              <span className="sm:hidden font-bold">{isEditMode ? 'Save' : 'Create'}</span>
             </Button>
           </div>
         }
@@ -1552,7 +1613,7 @@ export default function CreateProductionOrder() {
               onClick={handleCreate}
               className="flex-1 sm:flex-none bg-brand-600 hover:bg-brand-700 text-white font-semibold shadow-xs"
             >
-              Create Production Order
+              {isEditMode ? 'Save Production Order' : 'Create Production Order'}
             </Button>
           </div>
         </div>

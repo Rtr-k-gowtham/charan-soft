@@ -517,15 +517,27 @@ export default function ProductionOrders() {
                         </td>
 
                         <td className="px-3 py-2.5 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                          <Button
-                            size="xs"
-                            variant="secondary"
-                            icon={<Eye className="w-3.5 h-3.5 text-brand-600" />}
-                            onClick={() => navigate(`/production/orders/${ord.id}`, { state: { from: location.pathname + location.search } })}
-                            className="text-[11px] font-semibold text-slate-700 hover:text-brand-700 shadow-2xs px-2.5 py-1"
-                          >
-                            <span>Manage</span>
-                          </Button>
+                          <div className="inline-flex items-center gap-1.5 justify-end">
+                            <Button
+                              size="xs"
+                              variant="secondary"
+                              icon={<Pencil className="w-3.5 h-3.5 text-amber-600" />}
+                              onClick={() => navigate(`/production/orders/${ord.id}/edit`, { state: { from: location.pathname + location.search } })}
+                              className="text-[11px] font-semibold text-slate-700 hover:text-amber-700 shadow-2xs px-2 py-1"
+                              title="Edit Production Order"
+                            >
+                              <span>Edit</span>
+                            </Button>
+                            <Button
+                              size="xs"
+                              variant="secondary"
+                              icon={<Eye className="w-3.5 h-3.5 text-brand-600" />}
+                              onClick={() => navigate(`/production/orders/${ord.id}`, { state: { from: location.pathname + location.search } })}
+                              className="text-[11px] font-semibold text-slate-700 hover:text-brand-700 shadow-2xs px-2.5 py-1"
+                            >
+                              <span>Manage</span>
+                            </Button>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -612,9 +624,8 @@ export default function ProductionOrders() {
                       </div>
                       <div className="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
                         <div
-                          className={`h-full rounded-full transition-all duration-300 ${
-                            pct === 100 ? 'bg-emerald-500' : 'bg-brand-600'
-                          }`}
+                          className={`h-full rounded-full transition-all duration-300 ${pct === 100 ? 'bg-emerald-500' : 'bg-brand-600'
+                            }`}
                           style={{ width: `${pct}%` }}
                         />
                       </div>
@@ -629,7 +640,19 @@ export default function ProductionOrders() {
                       </div>
                     </div>
 
-                    <div className="pt-1 flex items-center justify-end">
+                    <div className="pt-1 flex items-center gap-2">
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        icon={<Pencil className="w-3.5 h-3.5 text-amber-600" />}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          navigate(`/production/orders/${ord.id}/edit`, { state: { from: location.pathname + location.search } });
+                        }}
+                        className="text-xs font-semibold justify-center py-2 px-3"
+                      >
+                        Edit
+                      </Button>
                       <Button
                         size="sm"
                         variant="secondary"
@@ -638,7 +661,7 @@ export default function ProductionOrders() {
                           e.stopPropagation();
                           navigate(`/production/orders/${ord.id}`, { state: { from: location.pathname + location.search } });
                         }}
-                        className="w-full text-xs font-semibold justify-center py-2"
+                        className="flex-1 text-xs font-semibold justify-center py-2"
                       >
                         Manage Production Order
                       </Button>

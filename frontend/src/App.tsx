@@ -162,6 +162,7 @@ function AppRoutes() {
               {/* Production - 10 Core Stages with Role Route Guards */}
               <Route path="/production/orders" element={<ProductionOrders />} />
               <Route path="/production/orders/:id" element={<ProductionOrderDetail />} />
+              <Route path="/production/orders/:id/edit" element={<CreateProductionOrder />} />
               <Route path="/production/orders/create" element={<CreateProductionOrder />} />
               <Route path="/production/board" element={<Navigate to="/production/orders" replace />} />
 
