@@ -214,7 +214,7 @@ class POTemplateController {
             ['title' => 'Prepared By', 'name' => 'Merchandiser', 'designation' => 'Purchase & Sourcing Officer', 'show_signature_line' => 1, 'show_date' => 1, 'show_stamp' => 0, 'display_order' => 1],
             ['title' => 'Checked By', 'name' => 'Quality In-charge', 'designation' => 'Fabric Technical Manager', 'show_signature_line' => 1, 'show_date' => 1, 'show_stamp' => 0, 'display_order' => 2],
             ['title' => 'Approved By', 'name' => 'Managing Director', 'designation' => 'Authorized Signatory', 'show_signature_line' => 1, 'show_date' => 1, 'show_stamp' => 1, 'display_order' => 3],
-            ['title' => 'Supplier Acknowledgement', 'name' => 'M/s. MRC Mills Pvt Ltd', 'designation' => 'Accepted & Signed by Supplier', 'show_signature_line' => 1, 'show_date' => 1, 'show_stamp' => 1, 'display_order' => 4]
+            ['title' => 'Supplier Acknowledgement', 'name' => '{{supplier_name}}', 'designation' => 'Accepted & Signed by Supplier', 'show_signature_line' => 1, 'show_date' => 1, 'show_stamp' => 1, 'display_order' => 4]
         ];
     }
 

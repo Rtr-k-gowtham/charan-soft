@@ -821,9 +821,15 @@ export default function DynamicPOTemplate({
                   {Boolean(sig.show_signature_line) && (
                     <div className="border-t border-slate-300 w-4/5 mx-auto mb-1" />
                   )}
-                  {sig.name && (
-                    <p className="text-[9.5px] font-bold text-slate-900 leading-tight">{sig.name}</p>
-                  )}
+                  {(() => {
+                    const isSupplierSig = (sig.title || '').toLowerCase().includes('supplier');
+                    const displaySigName = isSupplierSig
+                      ? (po.supplier?.name || po.supplier_name || (sig.name && !sig.name.includes('{{') ? sig.name : ''))
+                      : sig.name;
+                    return displaySigName ? (
+                      <p className="text-[9.5px] font-bold text-slate-900 leading-tight">{displaySigName}</p>
+                    ) : null;
+                  })()}
                   {sig.designation && (
                     <p className="text-[8.5px] text-slate-500 leading-tight">{sig.designation}</p>
                   )}
