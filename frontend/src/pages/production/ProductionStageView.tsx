@@ -765,11 +765,7 @@ export default function ProductionStageView({ stageName, stageCode, breadcrumb }
 
       <PageHeader
         title={stageName}
-        subtitle={
-          activeCode === 'REQ'
-            ? 'Requirement Gathering: View orders and expand to review & advance individual products'
-            : `Production orders currently at ${stageName} stage`
-        }
+        subtitle={`${stageName} Module — Select any order or create directly without stage restrictions`}
         breadcrumb={[{ label: 'Production' }, ...breadcrumb.map(b => ({ label: b }))]}
         actions={
           <div className="flex gap-1.5 sm:gap-2 items-center flex-wrap w-full sm:w-auto justify-start sm:justify-end">
@@ -781,6 +777,24 @@ export default function ProductionStageView({ stageName, stageCode, breadcrumb }
               >
                 <span className="hidden sm:inline">New Production Order</span>
                 <span className="sm:hidden">New Order</span>
+              </Button>
+            )}
+            {activeCode === 'PO' && (
+              <Button
+                icon={<Plus className="w-3.5 h-3.5 stroke-[2.5]" />}
+                onClick={() => navigate('/purchase/orders?create=true')}
+                className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs shadow-xs"
+              >
+                <span>+ Create Purchase Order</span>
+              </Button>
+            )}
+            {activeCode === 'INW' && (
+              <Button
+                icon={<Plus className="w-3.5 h-3.5 stroke-[2.5]" />}
+                onClick={() => navigate('/purchase/receipts')}
+                className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs shadow-xs"
+              >
+                <span>+ Material Receipts</span>
               </Button>
             )}
             {STAGE_MODULE_CONFIG[activeCode] && (
@@ -973,57 +987,10 @@ export default function ProductionStageView({ stageName, stageCode, breadcrumb }
             <option value="LOW">Low</option>
           </select>
 
-          <div className="flex bg-slate-200/80 p-0.5 rounded-lg border border-slate-200 shrink-0">
-            <button
-              type="button"
-              onClick={() => setScopeMode('ALL')}
-              className={`px-2.5 py-1 rounded-md text-xs font-semibold transition ${
-                scopeMode === 'ALL' ? 'bg-white text-brand-700 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              All Orders
-            </button>
-            <button
-              type="button"
-              onClick={() => setScopeMode('STAGE')}
-              className={`px-2.5 py-1 rounded-md text-xs font-semibold transition ${
-                scopeMode === 'STAGE' ? 'bg-white text-brand-700 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              In This Stage
-            </button>
-          </div>
         </div>
-
-        {/* View Switcher: Orders View (Default) vs Flat Items (Only for stages after REQ) */}
-        {activeCode !== 'REQ' && (
-          <div className="flex items-center gap-2">
-            <div className="flex bg-slate-200/80 p-0.5 rounded-lg border border-slate-200">
-              <button
-                type="button"
-                onClick={() => setViewMode('orders')}
-                className={`px-3 py-1 rounded-md text-xs font-semibold transition ${
-                  viewMode === 'orders'
-                    ? 'bg-white text-slate-800 shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Orders View ({filteredOrderGroups.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('items')}
-                className={`px-3 py-1 rounded-md text-xs font-semibold transition ${
-                  viewMode === 'items'
-                    ? 'bg-white text-slate-800 shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Flat Items ({items.length})
-              </button>
-            </div>
-          </div>
-        )}
+        <div className="text-xs font-semibold text-slate-500 whitespace-nowrap">
+          {filteredOrderGroups.length} {filteredOrderGroups.length === 1 ? 'Order' : 'Orders'}
+        </div>
       </div>
 
       {/* Main Content Area */}
