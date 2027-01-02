@@ -213,7 +213,6 @@ export default function Sidebar({ collapsed, mobileOpen, onMobileClose }: Sideba
   // Dynamic Navigation Items
   const navItems = useMemo<NavItem[]>(() => {
     const allStages: NavItem[] = [
-      { label: '01. Requirement gathering', path: '/production/requirement', stageId: 1 },
       { label: '02. PO (Purchase Order)', path: '/production/po', stageId: 2 },
       { label: '03. Inward', path: '/production/inward', stageId: 3 },
       { label: '04. Dyeing', path: '/production/dyeing', stageId: 4 },
