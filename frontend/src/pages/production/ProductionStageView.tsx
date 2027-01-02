@@ -149,6 +149,19 @@ function OrderPOIssuerWrapper({
   );
 }
 
+const STAGE_MODULE_CONFIG: Record<string, { route: string; query?: string; actionLabel: string }> = {
+  REQ: { route: '/production/requirement', actionLabel: 'Open Requirement' },
+  PO: { route: '/production/po', actionLabel: 'Create PO for Order' },
+  INW: { route: '/production/inward', actionLabel: 'Record Inward' },
+  DYE: { route: '/production/dyeing', query: '?create=true', actionLabel: 'Create Dyeing Order' },
+  CUT: { route: '/production/cutting', actionLabel: 'Record Cutting' },
+  EMB: { route: '/production/embroidery', query: '?create=true', actionLabel: 'Create Embroidery Order' },
+  STI: { route: '/production/stitching', actionLabel: 'Record Stitching' },
+  CHK: { route: '/production/checking', actionLabel: 'Record Checking' },
+  PCK: { route: '/production/packing', actionLabel: 'Record Packing' },
+  COMP: { route: '/production/completed', actionLabel: 'Open Completed Order' },
+};
+
 export default function ProductionStageView({ stageName, stageCode, breadcrumb }: Props) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -158,7 +171,11 @@ export default function ProductionStageView({ stageName, stageCode, breadcrumb }
   };
 
   const [stages, setStages] = useState<ProductionStage[]>([]);
+  const [allOrders, setAllOrders] = useState<ProductionOrder[]>([]);
   const [allItems, setAllItems] = useState<StageItem[]>([]);
+  const [scopeMode, setScopeMode] = useState<'ALL' | 'STAGE'>('ALL');
+  const [orderPickerOpen, setOrderPickerOpen] = useState(false);
+  const [orderPickerSearch, setOrderPickerSearch] = useState('');
   const [stagePOs, setStagePOs] = useState<PurchaseOrder[]>([]);
   const [stageDyeingOrders, setStageDyeingOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -196,6 +213,7 @@ export default function ProductionStageView({ stageName, stageCode, breadcrumb }
     ])
       .then(([stgList, ordList, poList, dyeList]) => {
         setStages((stgList || []) as ProductionStage[]);
+        setAllOrders((ordList || []) as ProductionOrder[]);
         setStagePOs((poList || []) as PurchaseOrder[]);
         setStageDyeingOrders((dyeList || []) as any[]);
         const flat: StageItem[] = [];
@@ -244,8 +262,11 @@ export default function ProductionStageView({ stageName, stageCode, breadcrumb }
   const isQC = activeCode === 'CHK';
   const isCompleted = activeCode === 'COMP';
 
-  // Filter items that belong to this stage
+  // Filter items that belong to this stage (or all active orders in independent module mode)
   const items = useMemo(() => {
+    if (scopeMode === 'ALL') {
+      return allItems;
+    }
     return allItems.filter(i => {
       const iCode = (i.stage_code || '').toUpperCase();
       const iName = (i.current_stage_name || '').toLowerCase();
@@ -348,7 +369,7 @@ export default function ProductionStageView({ stageName, stageCode, breadcrumb }
 
       return false;
     });
-  }, [allItems, activeCode, stageName, stagePOs]);
+  }, [allItems, activeCode, stageName, stagePOs, scopeMode]);
 
   // Group items by Order for the Order-Centric view
   const orderGroups = useMemo(() => {
@@ -762,29 +783,16 @@ export default function ProductionStageView({ stageName, stageCode, breadcrumb }
                 <span className="sm:hidden">New Order</span>
               </Button>
             )}
-            {activeCode === 'PO' && (
-              <Button
-                icon={<Plus className="w-3.5 h-3.5 stroke-[2.5]" />}
-                onClick={() => navigate('/purchase/orders?create=true')}
-                className="bg-brand-600 hover:bg-brand-700 text-white font-semibold text-xs shadow-xs"
-              >
-                <span>Create PO</span>
-              </Button>
-            )}
-            {activeCode === 'DYE' && (
+            {STAGE_MODULE_CONFIG[activeCode] && (
               <Button
                 icon={<Plus className="w-3.5 h-3.5 stroke-[2.5]" />}
                 onClick={() => {
-                  const targetOrd = filteredOrderGroups[0] || orderGroups[0];
-                  if (targetOrd) {
-                    openDetail(`/production/dyeing/${targetOrd.order_id}?create=true`);
-                  } else {
-                    alert('Please select or create an order with fabric inwarded in Stage 03 first.');
-                  }
+                  setOrderPickerSearch('');
+                  setOrderPickerOpen(true);
                 }}
                 className="bg-brand-600 hover:bg-brand-700 text-white font-semibold text-xs shadow-xs"
               >
-                <span className="hidden sm:inline">Create Dyeing Order</span><span className="sm:hidden">+ Dyeing Order</span>
+                <span>{STAGE_MODULE_CONFIG[activeCode].actionLabel}</span>
               </Button>
             )}
 
@@ -964,6 +972,27 @@ export default function ProductionStageView({ stageName, stageCode, breadcrumb }
             <option value="MEDIUM">Medium</option>
             <option value="LOW">Low</option>
           </select>
+
+          <div className="flex bg-slate-200/80 p-0.5 rounded-lg border border-slate-200 shrink-0">
+            <button
+              type="button"
+              onClick={() => setScopeMode('ALL')}
+              className={`px-2.5 py-1 rounded-md text-xs font-semibold transition ${
+                scopeMode === 'ALL' ? 'bg-white text-brand-700 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              All Orders
+            </button>
+            <button
+              type="button"
+              onClick={() => setScopeMode('STAGE')}
+              className={`px-2.5 py-1 rounded-md text-xs font-semibold transition ${
+                scopeMode === 'STAGE' ? 'bg-white text-brand-700 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              In This Stage
+            </button>
+          </div>
         </div>
 
         {/* View Switcher: Orders View (Default) vs Flat Items (Only for stages after REQ) */}
@@ -1818,6 +1847,74 @@ export default function ProductionStageView({ stageName, stageCode, breadcrumb }
             rows={2}
             placeholder="Inspection observations..."
           />
+        </div>
+      </Modal>
+
+      {/* Quick Order Picker Modal for Independent Stage Action */}
+      <Modal
+        open={orderPickerOpen}
+        onClose={() => setOrderPickerOpen(false)}
+        title={STAGE_MODULE_CONFIG[activeCode]?.actionLabel || `Select Order for ${stageName}`}
+        subtitle={`Choose any Production Order to open directly in ${stageName}`}
+        size="lg"
+      >
+        <div className="space-y-3">
+          <div className="relative">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={orderPickerSearch}
+              onChange={(e) => setOrderPickerSearch(e.target.value)}
+              placeholder="Search by Order ID (e.g. 001), Title, or Buyer..."
+              className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500"
+              autoFocus
+            />
+          </div>
+          <div className="max-h-80 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-lg">
+            {allOrders
+              .filter((o) => {
+                if (!orderPickerSearch.trim()) return true;
+                const q = orderPickerSearch.toLowerCase();
+                return (
+                  (o.order_number || '').toLowerCase().includes(q) ||
+                  (o.title || '').toLowerCase().includes(q) ||
+                  (o.customer_name || '').toLowerCase().includes(q)
+                );
+              })
+              .map((o) => {
+                const cfg = STAGE_MODULE_CONFIG[activeCode] || { route: '/production/orders', actionLabel: 'Open' };
+                return (
+                  <button
+                    key={o.id}
+                    type="button"
+                    onClick={() => {
+                      setOrderPickerOpen(false);
+                      openDetail(`${cfg.route}/${o.id}${cfg.query || ''}`);
+                    }}
+                    className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 text-left hover:bg-brand-50/60 transition-colors"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono font-bold text-xs text-brand-700 bg-brand-50 px-2 py-0.5 rounded border border-brand-200">
+                          {o.order_number}
+                        </span>
+                        <span className="font-semibold text-xs text-slate-800 truncate">{o.title}</span>
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-0.5 truncate">
+                        {o.customer_name || 'Direct Order'} • {fmt(o.total_quantity || 0)} pcs
+                      </div>
+                    </div>
+                    <span className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-brand-700 bg-brand-50 border border-brand-200 rounded-md">
+                      <span>{cfg.actionLabel}</span>
+                      <ArrowRight className="w-3 h-3" />
+                    </span>
+                  </button>
+                );
+              })}
+            {allOrders.length === 0 && (
+              <div className="py-8 text-center text-xs text-slate-400">No production orders found.</div>
+            )}
+          </div>
         </div>
       </Modal>
     </div>
