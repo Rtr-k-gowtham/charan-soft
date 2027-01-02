@@ -2,6 +2,7 @@ import React, { useEffect, useState, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useStageBackNavigation } from '../../utils/navigation';
 import { api } from '../../lib/api';
+import StageOrderSwitcher from '../../components/production/StageOrderSwitcher';
 import { ProductionOrderBOMReport, OrderMaterialRequirementItem, ProductionStage, Supplier, Category } from '../../types';
 import PageHeader from '../../components/ui/PageHeader';
 import StatusBadge from '../../components/ui/StatusBadge';
@@ -540,6 +541,7 @@ export default function RequirementOrderDetail() {
         ]}
         actions={
           <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap w-full sm:w-auto">
+            <StageOrderSwitcher currentOrderId={order.id} stageBasePath="/production/requirement" />
             <button
               onClick={handleBack}
               className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition shadow-2xs"

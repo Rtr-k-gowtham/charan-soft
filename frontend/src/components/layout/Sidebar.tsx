@@ -227,16 +227,13 @@ export default function Sidebar({ collapsed, mobileOpen, onMobileClose }: Sideba
 
     const filteredStages = allStages.filter(s => allowedStages.includes(s.stageId!));
 
-    // Production Menu (Contains Production Orders & permitted Production Stages; Production Board removed)
+    // Production Menu (Flat standalone modules under Production — no nested Production Stages dropdown)
     const productionMenu: NavItem = {
       label: 'Production',
       icon: Factory,
       children: [
         { label: 'Production Orders', path: '/production/orders' },
-        {
-          label: 'Production Stages',
-          children: filteredStages,
-        },
+        ...filteredStages,
       ],
     };
 

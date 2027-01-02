@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useStageBackNavigation } from '../../utils/navigation';
 import { api } from '../../lib/api';
+import StageOrderSwitcher from '../../components/production/StageOrderSwitcher';
 import { ProductionOrder, ProductionStage, CuttingBatch, ReworkRecord } from '../../types';
 import PageHeader from '../../components/ui/PageHeader';
 import StatusBadge from '../../components/ui/StatusBadge';
@@ -944,6 +945,7 @@ export default function CuttingOrderDetail() {
         ]}
         actions={
           <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap w-full sm:w-auto">
+            <StageOrderSwitcher currentOrderId={order.id} stageBasePath="/production/cutting" />
             <Button variant="secondary" size="sm" icon={<ArrowLeft className="w-3.5 h-3.5" />} onClick={handleBack} className="text-xs px-2.5 sm:px-3 py-1 sm:py-1.5">
               Back
             </Button>
